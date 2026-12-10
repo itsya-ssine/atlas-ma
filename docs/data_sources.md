@@ -4,7 +4,7 @@ Status: nothing verified yet. Fill each row before using the source.
 
 | Source | What | URL | Format | License | Retrieved | Status |
 |---|---|---|---|---|---|---|
-| Geofabrik | OSM Morocco extract | TODO | .osm.pbf | ODbL | – | to verify: does the extract cover the southern regions? |
+| Geofabrik | OSM Morocco extract | https://download.geofabrik.de/africa/morocco-latest.osm.pbf | .osm.pbf (~245 MB) | ODbL 1.0 (© OpenStreetMap contributors) | 2026-12-10 (DAG `ingest_geofabrik_morocco`, monthly) | downloading; to verify in phase 2: does the extract cover the southern regions? |
 | Boundaries | 12 regions (admin level 1) | TODO (OSM admin_level=4 / geoBoundaries / GADM) | – | ODbL / CC BY / GADM (non-commercial) | – | to verify: 2015 scheme, all 12 regions |
 | HCP | RGPH 2024 population by region (and commune) | TODO | PDF/Excel | TODO | – | to verify |
 | ONDA | Monthly passenger traffic per airport | TODO | PDF/Excel | TODO | – | to verify: history depth, definitions |

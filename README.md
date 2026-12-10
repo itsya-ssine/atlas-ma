@@ -10,8 +10,8 @@ Infrastructure access and tourism pressure across Morocco's 12 regions.
 **Stack:** Python (uv), PostgreSQL + PostGIS, dbt, Airflow, Docker Compose.
 Spark + Sedona come later, as a benchmark.
 
-> Work in progress: phase 0 (project setup). Architecture diagram and run instructions
-> arrive in phases 1 and 5.
+> Work in progress: phase 1 (skeleton: Docker stack + first ingestion DAG).
+> Architecture diagram arrives in phase 5.
 
 ## Development
 
@@ -20,6 +20,22 @@ make install   # uv sync + pre-commit hooks
 make lint
 make test
 ```
+
+## Run locally
+
+Needs Docker with Compose v2.
+
+```bash
+cp .env.example .env   # then edit the values (and set AIRFLOW_UID to `id -u`)
+make up                # build and start PostGIS + Airflow, wait until healthy
+make test-int          # integration tests against PostGIS
+make dag-check         # every DAG imports cleanly
+make dag-test DAG=ingest_geofabrik_morocco   # one run: downloads the OSM extract to data/raw/
+make down
+```
+
+Airflow UI: http://localhost:8080 (credentials from `.env`). PostGIS is on
+`localhost:5433` from your machine.
 
 ## Data & licenses
 

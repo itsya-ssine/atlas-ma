@@ -1,4 +1,6 @@
-.PHONY: install lint format test test-int up down dag-test dbt-build
+.PHONY: install lint format test test-int up down ps logs dag-test dag-check dbt-build
+
+COMPOSE = docker compose --env-file .env -f docker/compose.yaml
 
 install:
 	uv sync
@@ -15,17 +17,30 @@ format:
 test:
 	uv run pytest -m "not integration"
 
-test-int:
-	@echo "TODO (phase 1): integration tests against PostGIS" && exit 1
+test-int: .env  ## integration tests against the running PostGIS (make up first)
+	set -a && . ./.env && set +a && uv run pytest -m integration
 
-up:
-	@echo "TODO (phase 1): docker compose -f docker/compose.yaml up -d" && exit 1
+.env:
+	@echo "Missing .env: run 'cp .env.example .env' first." && exit 1
 
-down:
-	@echo "TODO (phase 1): docker compose -f docker/compose.yaml down" && exit 1
+up: .env  ## build images, start the stack, wait until every service is healthy
+	$(COMPOSE) up -d --build --wait
 
-dag-test:
-	@echo "TODO (phase 1): airflow dags test $(DAG)" && exit 1
+down: .env  ## stop the stack (volumes are kept)
+	$(COMPOSE) down
+
+ps: .env
+	$(COMPOSE) ps -a
+
+logs: .env  ## follow logs, e.g. make logs SERVICE=airflow-scheduler
+	$(COMPOSE) logs -f $(SERVICE)
+
+dag-test: .env  ## run one DAG run in-process, e.g. make dag-test DAG=ingest_geofabrik_morocco
+	@test -n "$(DAG)" || (echo "Usage: make dag-test DAG=<dag_id>" && exit 1)
+	$(COMPOSE) exec airflow-scheduler airflow dags test $(DAG)
+
+dag-check: .env  ## fail if any DAG has an import error (runs inside the Airflow container)
+	$(COMPOSE) exec -T airflow-scheduler python - < tests/dags/check_dag_integrity.py
 
 dbt-build:
 	@echo "TODO (phase 2): dbt build --project-dir dbt" && exit 1
