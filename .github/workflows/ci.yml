@@ -22,6 +22,44 @@ jobs:
       - name: Unit tests
         run: uv run pytest -m "not integration" --cov=atlas_ma
 
-  # Phase 1+: integration job with a postgis/postgis service container
-  # Phase 1+: DAG import test (load every DAG, fail on import errors)
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgis:
+        image: postgis/postgis:17-3.6
+        env:
+          POSTGRES_DB: atlas
+          POSTGRES_USER: atlas
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U atlas -d atlas"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      WAREHOUSE_HOST: localhost
+      WAREHOUSE_PORT: "5432"
+      WAREHOUSE_DB: atlas
+      WAREHOUSE_USER: atlas
+      WAREHOUSE_PASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked
+      # Service containers cannot mount docker/postgis/initdb, so apply it here.
+      - name: Initialise warehouse schemas
+        env:
+          PGPASSWORD: ci-only
+        run: |
+          for f in docker/postgis/initdb/*.sql; do
+            psql -v ON_ERROR_STOP=1 -h localhost -U atlas -d atlas -f "$f"
+          done
+      - name: Integration tests
+        run: uv run pytest -m integration
+
+  # Later: DAG import check in CI (locally: make dag-check; needs the Airflow image)
   # Phase 2+: dbt build against the service container
