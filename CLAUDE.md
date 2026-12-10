@@ -60,6 +60,9 @@ Dakhla-Oued Ed-Dahab. See docs/decisions/0001-region-scope.md.
 - Every transformation has a test: pytest for Python functions, dbt tests for every model.
 - Every new source gets an entry in docs/data_sources.md (URL, license, date retrieved).
 - One feature branch per phase/task; small commits; CI must pass before merge.
+- Git: Claude never stages, commits, pushes, or switches branches. After each
+  logical unit of work, stop and give the user the exact git add (explicit
+  paths) and commit commands, then wait for confirmation.
 
 ## Phases
 1. Skeleton: Docker Compose (PostGIS + Airflow), one DAG that downloads a file
