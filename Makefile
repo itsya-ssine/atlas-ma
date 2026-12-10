@@ -1,4 +1,4 @@
-.PHONY: install lint format test test-int up down ps logs dag-test dbt-build
+.PHONY: install lint format test test-int up down ps logs dag-test dag-check dbt-build
 
 COMPOSE = docker compose --env-file .env -f docker/compose.yaml
 
@@ -17,8 +17,8 @@ format:
 test:
 	uv run pytest -m "not integration"
 
-test-int:
-	@echo "TODO (phase 1): integration tests against PostGIS" && exit 1
+test-int: .env  ## integration tests against the running PostGIS (make up first)
+	set -a && . ./.env && set +a && uv run pytest -m integration
 
 .env:
 	@echo "Missing .env: run 'cp .env.example .env' first." && exit 1
@@ -38,6 +38,9 @@ logs: .env  ## follow logs, e.g. make logs SERVICE=airflow-scheduler
 dag-test: .env  ## run one DAG run in-process, e.g. make dag-test DAG=ingest_geofabrik_morocco
 	@test -n "$(DAG)" || (echo "Usage: make dag-test DAG=<dag_id>" && exit 1)
 	$(COMPOSE) exec airflow-scheduler airflow dags test $(DAG)
+
+dag-check: .env  ## fail if any DAG has an import error (runs inside the Airflow container)
+	$(COMPOSE) exec -T airflow-scheduler python - < tests/dags/check_dag_integrity.py
 
 dbt-build:
 	@echo "TODO (phase 2): dbt build --project-dir dbt" && exit 1
