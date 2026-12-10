@@ -35,9 +35,10 @@ Dakhla-Oued Ed-Dahab. See docs/decisions/0001-region-scope.md.
 - uv sync                 # install deps into .venv
 - make lint               # ruff check + format --check
 - make test               # unit tests
-- make test-int           # TODO (phase 1): integration tests (needs PostGIS)
-- make up / make down     # TODO (phase 1): start/stop the stack
-- make dag-test DAG=<id>  # TODO (phase 1): airflow dags test <id>
+- make test-int           # integration tests (needs PostGIS: make up first)
+- make up / make down     # start/stop the stack
+- make dag-test DAG=<id>  # airflow dags test <id> inside the scheduler container
+- make dag-check          # fail on DAG import errors (inside the Airflow container)
 - make dbt-build          # TODO (phase 2): dbt build (models + tests)
 
 ## Conventions
