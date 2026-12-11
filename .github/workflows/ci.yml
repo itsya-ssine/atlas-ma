@@ -60,6 +60,10 @@ jobs:
           done
       - name: Integration tests
         run: uv run pytest -m integration
+      # Catches Jinja, ref()/source() and YAML errors without needing data.
+      # No full dbt build here: its tests need the real OSM extract (~245 MB, all
+      # 12 regions), so `make dbt-build` runs locally on real data before each merge.
+      - name: dbt parse
+        run: uv run dbt parse --project-dir dbt --profiles-dir dbt
 
   # Later: DAG import check in CI (locally: make dag-check; needs the Airflow image)
-  # Phase 2+: dbt build against the service container
