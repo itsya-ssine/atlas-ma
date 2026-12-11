@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written fixture for atlas_ma.osm: one example per case the extractor handles.
+     Synthetic data around Rabat; ids and names are made up.
+     Must stay sorted like a real OSM file: nodes, then ways, then relations, by id. -->
+<osm version="0.6" generator="hand-written">
+  <!-- Tagged nodes -->
+  <node id="1" version="1" lat="34.0100" lon="-6.8400">
+    <tag k="amenity" v="hospital"/><tag k="name" v="Hopital Nord"/>
+  </node>
+  <node id="2" version="1" lat="34.0200" lon="-6.8300">
+    <tag k="amenity" v="school"/><tag k="name" v="Ecole Test"/>
+  </node>
+  <node id="3" version="1" lat="34.0300" lon="-6.8200">
+    <tag k="highway" v="bus_stop"/>
+  </node>
+  <node id="4" version="1" lat="34.0400" lon="-6.8100">
+    <tag k="place" v="town"/><tag k="name" v="Testville"/><tag k="population" v="12000"/>
+  </node>
+  <node id="5" version="1" lat="34.0500" lon="-6.8000">
+    <tag k="amenity" v="clinic"/>
+  </node>
+  <node id="6" version="1" lat="34.0600" lon="-6.7900">
+    <tag k="shop" v="bakery"/>
+  </node>
+  <node id="7" version="1" lat="34.0700" lon="-6.7800">
+    <tag k="public_transport" v="platform"/><tag k="tram" v="yes"/>
+  </node>
+  <node id="8" version="1" lat="34.0800" lon="-6.7700">
+    <tag k="public_transport" v="platform"/><tag k="bus" v="yes"/>
+  </node>
+
+  <!-- Untagged nodes: corners of w100 (10-13), w201 (20-23), w301 (30-33) -->
+  <node id="10" version="1" lat="34.0000" lon="-6.9000"/>
+  <node id="11" version="1" lat="34.0000" lon="-6.8900"/>
+  <node id="12" version="1" lat="34.0100" lon="-6.8900"/>
+  <node id="13" version="1" lat="34.0100" lon="-6.9000"/>
+  <node id="20" version="1" lat="33.9000" lon="-7.0000"/>
+  <node id="21" version="1" lat="33.9000" lon="-6.7000"/>
+  <node id="22" version="1" lat="34.2000" lon="-6.7000"/>
+  <node id="23" version="1" lat="34.2000" lon="-7.0000"/>
+  <node id="30" version="1" lat="34.1000" lon="-6.9000"/>
+  <node id="31" version="1" lat="34.1000" lon="-6.8900"/>
+  <node id="32" version="1" lat="34.1100" lon="-6.8900"/>
+  <node id="33" version="1" lat="34.1100" lon="-6.9000"/>
+
+  <!-- Hospital drawn as a closed way -->
+  <way id="100" version="1">
+    <nd ref="10"/><nd ref="11"/><nd ref="12"/><nd ref="13"/><nd ref="10"/>
+    <tag k="amenity" v="hospital"/><tag k="name" v="Hopital Sud"/>
+  </way>
+  <!-- School drawn as an open way: skipped -->
+  <way id="101" version="1">
+    <nd ref="2"/><nd ref="3"/>
+    <tag k="amenity" v="school"/>
+  </way>
+  <!-- Untagged outline of the region (r200) and of the province (r400) -->
+  <way id="201" version="1">
+    <nd ref="20"/><nd ref="21"/><nd ref="22"/><nd ref="23"/><nd ref="20"/>
+  </way>
+  <!-- Untagged outer way of the school multipolygon (r300) -->
+  <way id="301" version="1">
+    <nd ref="30"/><nd ref="31"/><nd ref="32"/><nd ref="33"/><nd ref="30"/>
+  </way>
+
+  <!-- Region boundary: a square around everything above -->
+  <relation id="200" version="1">
+    <member type="way" ref="201" role="outer"/>
+    <tag k="type" v="boundary"/><tag k="boundary" v="administrative"/>
+    <tag k="admin_level" v="4"/><tag k="name" v="Region Test"/><tag k="ref" v="99"/>
+  </relation>
+  <!-- School drawn as a multipolygon relation -->
+  <relation id="300" version="1">
+    <member type="way" ref="301" role="outer"/>
+    <tag k="type" v="multipolygon"/><tag k="amenity" v="school"/>
+  </relation>
+  <!-- A lower admin level on the same outline: not a region -->
+  <relation id="400" version="1">
+    <member type="way" ref="201" role="outer"/>
+    <tag k="type" v="boundary"/><tag k="boundary" v="administrative"/>
+    <tag k="admin_level" v="6"/><tag k="name" v="Province Test"/>
+  </relation>
+</osm>
