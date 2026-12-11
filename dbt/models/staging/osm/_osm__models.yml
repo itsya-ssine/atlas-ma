@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: stg_osm__features
+    description: >
+      OSM facilities and settlements from the latest extract. point_geom is the object
+      itself for nodes and st_pointonsurface of the polygon for areas.
+    columns:
+      - name: feature_id
+        description: osm_type || osm_id, e.g. n123 or w456. Unique within an extract.
+        data_tests:
+          - unique
+          - not_null
+      - name: category
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["hospital", "school", "bus_stop", "settlement"]
+      - name: geom
+        data_tests:
+          - not_null
+      - name: point_geom
+        data_tests:
+          - not_null
+
+  - name: stg_osm__boundaries
+    description: All admin_level=4 boundaries in the latest extract (neighbours included).
+    columns:
+      - name: osm_relation_id
+        data_tests:
+          - unique
+          - not_null
