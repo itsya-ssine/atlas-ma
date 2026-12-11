@@ -47,8 +47,8 @@ Dakhla-Oued Ed-Dahab. See docs/decisions/0001-region-scope.md.
 - SQL (dbt): lowercase keywords, snake_case, CTEs for each logical step, use ref()/source(),
   never hard-coded table names.
 - dbt naming: stg_<source>__<entity>, int_<entity>, mart_<entity>. Raw tables: raw.<source>_<entity>.
-- Geometries stored in EPSG:4326; project to a metric CRS for distances/areas
-  (choice to be recorded in an ADR).
+- Geometries stored in EPSG:4326; distances and areas are computed on `geom::geography`
+  (metres on the WGS84 spheroid), never on raw degrees. See docs/decisions/0002-metric-computations.md.
 - Region identity: always join on region_code from the dbt seed `regions`, never on names.
 
 ## Rules
