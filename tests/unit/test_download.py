@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from atlas_ma.ingest.download import download_raw, raw_filename, sha256_file
+from atlas_ma.ingest.download import download_raw, latest_raw, raw_filename, sha256_file
 
 URL = "https://example.test/morocco-latest.osm.pbf"
 SHA_ABC = hashlib.sha256(b"abc").hexdigest()
@@ -83,3 +83,37 @@ def test_http_error_leaves_no_files(tmp_path: Path) -> None:
 
     assert list(tmp_path.glob("*.osm.pbf")) == []
     assert list((tmp_path / ".tmp").iterdir()) == []
+
+
+def test_latest_raw_picks_newest_date(tmp_path: Path) -> None:
+    fetch(tmp_path, b"abc", day=date(2026, 12, 10))
+    newer = fetch(tmp_path, b"abcd", day=date(2027, 1, 10))
+    fetch(tmp_path, b"abcde", day=date(2026, 11, 10))
+
+    latest = latest_raw(tmp_path, "geofabrik-morocco", ".osm.pbf")
+
+    assert latest.path == newer.path
+    assert latest.sha256 == newer.sha256
+    assert (latest.size, latest.created) == (4, False)
+
+
+def test_latest_raw_ignores_other_sources_and_suffixes(tmp_path: Path) -> None:
+    mine = fetch(tmp_path, b"abc")
+    (tmp_path / f"other-source_2030-01-01_{SHA_ABC[:12]}.osm.pbf").write_bytes(b"x")
+    (tmp_path / "geofabrik-morocco_2030-01-01_notahash.osm.pbf").write_bytes(b"x")
+
+    assert latest_raw(tmp_path, "geofabrik-morocco", ".osm.pbf").path == mine.path
+
+
+def test_latest_raw_without_files(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        latest_raw(tmp_path, "geofabrik-morocco", ".osm.pbf")
+
+
+def test_latest_raw_rejects_mismatched_sidecar(tmp_path: Path) -> None:
+    result = fetch(tmp_path, b"abc")
+    sidecar = result.path.with_name(result.path.name + ".sha256")
+    sidecar.write_text(f"{'f' * 64}  {result.path.name}\n")
+
+    with pytest.raises(ValueError, match="does not match"):
+        latest_raw(tmp_path, "geofabrik-morocco", ".osm.pbf")

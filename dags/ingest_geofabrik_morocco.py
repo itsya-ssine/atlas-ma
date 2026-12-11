@@ -1,5 +1,7 @@
 """Download the Geofabrik OpenStreetMap extract for Morocco into data/raw/.
 
+Each successful run updates the GEOFABRIK_MOROCCO_OSM asset, which triggers osm_to_warehouse.
+
 Orchestration only: the download, checksum and no-overwrite logic live in
 atlas_ma.ingest.download.
 """
@@ -9,6 +11,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from airflow.sdk import dag, task
+
+from assets import GEOFABRIK_MOROCCO_OSM
 
 GEOFABRIK_MOROCCO_URL = "https://download.geofabrik.de/africa/morocco-latest.osm.pbf"
 
@@ -21,7 +25,7 @@ GEOFABRIK_MOROCCO_URL = "https://download.geofabrik.de/africa/morocco-latest.osm
     tags=["ingest", "osm"],
 )
 def ingest_geofabrik_morocco() -> None:
-    @task
+    @task(outlets=[GEOFABRIK_MOROCCO_OSM])
     def download(logical_date: datetime | None = None, dag_run=None) -> dict[str, object]:
         from atlas_ma.ingest.download import download_raw
 
