@@ -1,0 +1,29 @@
+version: 2
+
+sources:
+  - name: osm
+    description: >
+      OpenStreetMap Morocco extract (Geofabrik), loaded by atlas_ma.osm.load. Each load is
+      keyed by source_file (the immutable raw file name); several extracts can coexist.
+    schema: raw
+    tables:
+      - name: osm_features
+        description: Hospitals, schools, bus stops and settlements (ADR 0003), one row per OSM object.
+        columns:
+          - name: source_file
+          - name: osm_type
+            description: n (node), w (way), r (relation).
+          - name: osm_id
+          - name: category
+          - name: tags
+            description: All OSM tags of the object, as jsonb.
+          - name: geom
+            description: Point (nodes) or MultiPolygon (closed ways, relations), EPSG:4326.
+      - name: osm_boundaries
+        description: Every admin_level=4 boundary in the extract, including neighbouring countries'.
+        columns:
+          - name: source_file
+          - name: osm_id
+            description: OSM relation id.
+          - name: geom
+            description: MultiPolygon, EPSG:4326.

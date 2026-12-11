@@ -42,5 +42,7 @@ dag-test: .env  ## run one DAG run in-process, e.g. make dag-test DAG=ingest_geo
 dag-check: .env  ## fail if any DAG has an import error (runs inside the Airflow container)
 	$(COMPOSE) exec -T airflow-scheduler python - < tests/dags/check_dag_integrity.py
 
-dbt-build:
-	@echo "TODO (phase 2): dbt build --project-dir dbt" && exit 1
+DBT = set -a && . ./.env && set +a && uv run dbt
+
+dbt-build: .env  ## seeds + models + tests against the running PostGIS (make up first)
+	$(DBT) build --project-dir dbt --profiles-dir dbt

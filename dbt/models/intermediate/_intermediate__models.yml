@@ -1,0 +1,82 @@
+version: 2
+
+models:
+  - name: int_regions
+    description: >
+      The 12 regions of the seed with their OSM boundary (EPSG:4326) and geodesic area.
+      Singular tests in dbt/tests/ check there are exactly 12, all valid and non-overlapping.
+    columns:
+      - name: region_code
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: geom
+        data_tests:
+          - not_null
+      - name: area_km2
+        description: Geodesic area in km² (ADR 0002).
+        data_tests:
+          - not_null
+
+  - name: int_facilities
+    description: >
+      Hospitals, schools and bus stops (ADR 0003), one point per facility. A node inside
+      an area of the same category is treated as a duplicate of that area and dropped.
+      Only points inside the 12 regions are kept (Ceuta and Melilla are in the extract
+      but out of scope).
+    columns:
+      - name: feature_id
+        data_tests:
+          - unique
+          - not_null
+      - name: category
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["hospital", "school", "bus_stop"]
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: geom
+        description: Point; st_pointonsurface of the footprint for areas.
+        data_tests:
+          - not_null
+      - name: footprint_geom
+        description: The original polygon for areas, null for nodes.
+
+  - name: int_settlements
+    description: >
+      Cities, towns and villages (OSM place=city|town|village), one point per settlement,
+      inside the 12 regions only.
+    columns:
+      - name: feature_id
+        data_tests:
+          - unique
+          - not_null
+      - name: place
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["city", "town", "village"]
+      - name: population_osm
+        description: OSM population tag when it is a plain integer. Not an official figure.
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: geom
+        data_tests:
+          - not_null

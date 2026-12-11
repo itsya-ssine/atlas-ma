@@ -1,4 +1,3 @@
-# dbt project. dbt-postgres is added as a dependency in phase 2.
 name: atlas_ma
 version: "0.1.0"
 profile: atlas_ma
@@ -7,6 +6,9 @@ model-paths: ["models"]
 seed-paths: ["seeds"]
 macro-paths: ["macros"]
 test-paths: ["tests"]
+
+flags:
+  send_anonymous_usage_stats: false
 
 models:
   atlas_ma:

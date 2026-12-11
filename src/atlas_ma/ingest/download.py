@@ -56,6 +56,33 @@ def _find_existing(dest_dir: Path, source: str, sha256: str, suffix: str) -> Pat
     return None
 
 
+def latest_raw(dest_dir: Path, source: str, suffix: str) -> RawFile:
+    """Return the newest raw file of ``source`` in ``dest_dir``, by the date in its name.
+
+    Two files with the same date (content changed within a day) are ordered by
+    modification time. The checksum comes from the ``.sha256`` sidecar, which must agree
+    with the short hash in the file name; the file itself is not re-hashed.
+    """
+    pattern = re.compile(
+        rf"^{re.escape(source)}_(\d{{4}}-\d{{2}}-\d{{2}})_([0-9a-f]{{{SHORT_HASH_LEN}}})"
+        rf"{re.escape(suffix)}$"
+    )
+    candidates = [
+        (date.fromisoformat(m[1]), path.stat().st_mtime_ns, path)
+        for path in dest_dir.glob(f"{source}_*{suffix}")
+        if (m := pattern.match(path.name))
+    ]
+    if not candidates:
+        raise FileNotFoundError(f"no raw file for {source!r} ({suffix}) in {dest_dir}")
+    path = max(candidates)[2]
+
+    sidecar = path.with_name(path.name + ".sha256")
+    sha256 = sidecar.read_text().split()[0]
+    if not path.name.endswith(f"_{sha256[:SHORT_HASH_LEN]}{suffix}"):
+        raise ValueError(f"{sidecar.name} does not match the hash in {path.name}")
+    return RawFile(path=path, sha256=sha256, size=path.stat().st_size, created=False)
+
+
 def download_raw(
     url: str,
     dest_dir: Path,
