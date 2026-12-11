@@ -12,6 +12,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "dbt-postgres>=1.11.0",
     "pre-commit",
     "pytest",
     "pytest-cov",

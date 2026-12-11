@@ -1,0 +1,35 @@
+version: 2
+
+seeds:
+  - name: regions
+    description: >
+      The 12 regions of Morocco's 2015 administrative scheme (decree 2-15-40), all included
+      (ADR 0001). region_code is the official code (01-12) used by HCP and is the only key
+      to join on. osm_relation_id links each region to its OSM admin_level=4 boundary
+      relation (checked against the 2026-12-10 Geofabrik extract).
+    config:
+      column_types:
+        region_code: text
+        name_fr: text
+        name_ar: text
+        osm_relation_id: bigint
+    columns:
+      - name: region_code
+        description: Official region code, two digits, zero-padded ("01" to "12").
+        data_tests:
+          - unique
+          - not_null
+      - name: name_fr
+        description: Official French name. Display only; never join on it.
+        data_tests:
+          - unique
+          - not_null
+      - name: name_ar
+        description: Arabic name. Display only; never join on it.
+        data_tests:
+          - not_null
+      - name: osm_relation_id
+        description: OSM relation id of the region's admin_level=4 boundary.
+        data_tests:
+          - unique
+          - not_null
