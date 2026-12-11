@@ -1,6 +1,8 @@
 """Download the Geofabrik OpenStreetMap extract for Morocco into data/raw/.
 
-Each successful run updates the GEOFABRIK_MOROCCO_OSM asset, which triggers osm_to_warehouse.
+A run that saves a new file updates the GEOFABRIK_MOROCCO_OSM asset, which triggers
+osm_to_warehouse. If the content is already on disk, the task is skipped: a skipped task
+emits no asset event, so nothing downstream reruns for unchanged data.
 
 Orchestration only: the download, checksum and no-overwrite logic live in
 atlas_ma.ingest.download.
@@ -11,6 +13,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from airflow.sdk import dag, task
+from airflow.sdk.exceptions import AirflowSkipException
 
 from assets import GEOFABRIK_MOROCCO_OSM
 
@@ -21,6 +24,9 @@ GEOFABRIK_MOROCCO_URL = "https://download.geofabrik.de/africa/morocco-latest.osm
     schedule="@monthly",
     start_date=datetime(2026, 1, 1),
     catchup=False,
+    # One download at a time: parallel runs (unpause catch-up, retries, manual triggers)
+    # would fetch the same ~245 MB file several times.
+    max_active_runs=1,
     default_args={"retries": 2, "retry_delay": timedelta(minutes=5)},
     tags=["ingest", "osm"],
 )
@@ -38,11 +44,12 @@ def ingest_geofabrik_morocco() -> None:
             suffix=".osm.pbf",
             retrieved=run_date,
         )
+        if not raw.created:
+            raise AirflowSkipException(f"unchanged since {raw.path.name}: nothing new to load")
         return {
             "path": str(raw.path),
             "sha256": raw.sha256,
             "size": raw.size,
-            "created": raw.created,
         }
 
     download()
