@@ -1,0 +1,76 @@
+province_code,region_code,name_fr
+1051,01,Province d'Al Hoceima
+1151,01,Province de Chefchaouen
+1227,01,Province de Fahs-Anjra
+1331,01,Province de Larache
+1405,01,Province d'Ouezzane
+1511,01,Préfecture de Tanger-Assilah
+1571,01,Province de Tétouan
+1573,01,Préfecture de M'diq-Fnideq
+2113,02,Province de Berkane
+2167,02,Province de Driouch
+2251,02,Province de Figuig
+2265,02,Province de Guercif
+2275,02,Province de Jerada
+2381,02,Province de Nador
+2411,02,Préfecture d'Oujda-Angad
+2533,02,Province de Taourirt
+3061,03,Préfecture de Meknès
+3131,03,Province de Boulemane
+3171,03,Province d'El Hajeb
+3231,03,Préfecture de Fès
+3271,03,Province d'Ifrane
+3451,03,Province de Sefrou
+3531,03,Province de Taounate
+3561,03,Province de Taza
+3591,03,Province de Moulay Yacoub
+4281,04,Province de Kénitra
+4291,04,Province de Khémisset
+4421,04,Préfecture de Rabat
+4441,04,Préfecture de Salé
+4481,04,Province de Sidi Kacem
+4491,04,Province de Sidi Slimane
+4501,04,Préfecture de Skhirate-Témara
+5081,05,Province d'Azilal
+5091,05,Province de Béni Mellal
+5255,05,Province de Fquih Ben Salah
+5301,05,Province de Khénifra
+5311,05,Province de Khouribga
+6111,06,Province de Benslimane
+6117,06,Province de Berrechid
+6141,06,Préfecture de Casablanca
+6181,06,Province d'El Jadida
+6355,06,Province de Médiouna
+6371,06,Préfecture de Mohammadia
+6385,06,Province de Nouaceur
+6461,06,Province de Settat
+6467,06,Province de Sidi Bennour
+7041,07,Province d'Al Haouz
+7161,07,Province de Chichaoua
+7191,07,Province d'El Kelâa Des-Sraghna
+7211,07,Province d'Essaouira
+7351,07,Préfecture de Marrakech
+7427,07,Province de Rehamna
+7431,07,Province de Safi
+7585,07,Province de Youssoufia
+8201,08,Province d'Errachidia
+8363,08,Province de Midelt
+8401,08,Province d'Ouarzazate
+8577,08,Province de Tinghir
+8587,08,Province de Zagora
+9001,09,Préfecture d'Agadir-Ida-Ou-Tanane
+9163,09,Province de Chtouka-Aït Baha
+9273,09,Préfecture d'Inezgane-Aït Melloul
+9541,09,Province de Taroudannt
+9551,09,Province de Tata
+9581,09,Province de Tiznit
+10071,10,Province d'Assa-Zag
+10261,10,Province de Guelmim
+10473,10,Province de Sidi Ifni
+10521,10,Province de Tan-Tan
+11121,11,Province de Boujdour
+11221,11,Province d'Es-Semara
+11321,11,Province de Laâyoune
+11537,11,Province de Tarfaya
+12066,12,Province d'Aousserd
+12391,12,Province d'Oued Ed-Dahab
