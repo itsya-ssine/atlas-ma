@@ -174,3 +174,14 @@ models:
         description: Null = region not covered by the source (not zero).
         data_tests:
           - non_negative
+      - name: n_destinations_nuitees
+        description: >
+          Destinations behind nuitees. Can differ from n_destinations_beds: Ifrane has beds
+          but no overnight stays in the source, so Fès-Meknès nuitees and beds cover
+          different areas. Compare both counts before dividing one by the other.
+        data_tests:
+          - not_null
+      - name: n_destinations_beds
+        description: Destinations behind beds (see n_destinations_nuitees).
+        data_tests:
+          - not_null

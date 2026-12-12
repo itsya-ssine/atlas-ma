@@ -52,6 +52,9 @@ the 16 pre-2015 regions.
 - Tourism pressure (2019) and air traffic (2024) refer to different years; marts must
   label the year of each indicator.
 - Tourism indicators exist for 8 of the 12 regions; the other 4 are shown as "no data".
+- The two tourism files do not cover the same destinations: Ifrane has beds but no
+  overnight stays, so Fès-Meknès stays and beds cover different areas. Ratios such as
+  stays per bed are only valid where `n_destinations_nuitees = n_destinations_beds`.
 - Small airports can produce extreme growth rates (Béni Mellal: 764 passengers in 2019,
   40,790 in 2024); phase 4 should report absolute values next to growth.
 - ONDA refreshes are manual: a new December edition must be saved to the inbox.

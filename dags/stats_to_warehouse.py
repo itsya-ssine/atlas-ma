@@ -91,6 +91,10 @@ def stats_to_warehouse() -> None:
         return (
             f"{DBT} build --project-dir {DBT_PROJECT_DIR} --profiles-dir {DBT_PROJECT_DIR}"
             " --select +int_population +int_air_traffic +int_tourism"
+            # cautious: only tests whose every input is selected. Both branches share the
+            # regions seed, so the default would also run the other branch's tests, which
+            # fail when that branch has not been built yet.
+            " --indirect-selection cautious"
         )
 
     [load_hcp(), load_onda(), load_tourism()] >> dbt_build()
