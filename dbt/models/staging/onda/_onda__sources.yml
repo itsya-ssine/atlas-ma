@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: onda
+    description: >
+      ONDA (Office National Des Aéroports) December "Dossier communication" workbooks,
+      loaded by atlas_ma.stats.load. Each edition holds full-year passengers for its year
+      and one or two earlier years; editions coexist, keyed by source_file.
+    schema: raw
+    tables:
+      - name: onda_airport_traffic
+        description: Full-year commercial passengers per airport label and year, plus the TOTAL row.
+        columns:
+          - name: source_file
+          - name: airport_label
+            description: Label as printed by ONDA; spellings change between editions.
+          - name: year
+          - name: passengers
+            description: Null when the cell is empty (no traffic that year).
+          - name: is_total
+          - name: edition_year

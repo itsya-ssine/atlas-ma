@@ -1,9 +1,10 @@
-"""Load the newest HCP, ONDA and tourism raw files into PostGIS.
+"""Load the newest HCP, ONDA and tourism raw files into PostGIS, then build the stats models.
 
 Runs whenever ingest_stats updates any of the three stats assets. Every load replaces
 the rows of its own source file, so reloading the unchanged families is harmless. A
-family with no raw file yet (e.g. no ONDA workbook registered) is skipped.
-Orchestration only: parsing and loading live in atlas_ma.stats.
+family with no raw file yet (e.g. no ONDA workbook registered) is skipped, and dbt still
+runs on what is loaded. Orchestration only: parsing and loading live in atlas_ma.stats,
+the models in dbt/.
 """
 
 import os
@@ -14,6 +15,10 @@ from airflow.sdk import dag, task
 from airflow.sdk.exceptions import AirflowSkipException
 
 from assets import HCP_POPULATION, ONDA_TRAFFIC, TOURISM_STATS
+
+# dbt runs from its own virtualenv in the image (docker/airflow/Dockerfile).
+DBT = "/opt/dbt-venv/bin/dbt"
+DBT_PROJECT_DIR = "/opt/atlas_ma/dbt"
 
 
 def _raw_dir() -> Path:
@@ -79,9 +84,16 @@ def stats_to_warehouse() -> None:
                 loaded[raw.path.name] = load(conn, raw.path, raw.sha256, source.source_id)
         return loaded
 
-    load_hcp()
-    load_onda()
-    load_tourism()
+    # none_failed: a skipped load (family not ingested yet) does not block dbt.
+    @task.bash(trigger_rule="none_failed")
+    def dbt_build() -> str:
+        # The stats models, everything upstream of them (seeds included), and their tests.
+        return (
+            f"{DBT} build --project-dir {DBT_PROJECT_DIR} --profiles-dir {DBT_PROJECT_DIR}"
+            " --select +int_population +int_air_traffic +int_tourism"
+        )
+
+    [load_hcp(), load_onda(), load_tourism()] >> dbt_build()
 
 
 stats_to_warehouse()

@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: stg_onda__airport_traffic
+    description: >
+      Full-year passengers per ONDA airport label and year, each year taken from the
+      newest edition. is_total marks ONDA's national TOTAL row.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: ["airport_label", "year"]
+    columns:
+      - name: airport_label
+        data_tests:
+          - not_null
+      - name: year
+        data_tests:
+          - not_null
+      - name: passengers
+        description: Null means no commercial traffic that year (empty cell in the source).
+        data_tests:
+          - non_negative
+      - name: is_total
+        data_tests:
+          - not_null

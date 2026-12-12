@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: stg_tourism__nuitees_destination
+    description: Overnight stays per Ministry of Tourism destination and year (latest file).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: ["destination_label", "year"]
+    columns:
+      - name: destination_label
+        data_tests:
+          - not_null
+      - name: nuitees
+        data_tests:
+          - not_null
+          - non_negative
+
+  - name: stg_tourism__capacity_destination
+    description: Classified hotel beds per Ministry of Tourism destination and year (latest file).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: ["destination_label", "year"]
+    columns:
+      - name: destination_label
+        data_tests:
+          - not_null
+      - name: beds
+        data_tests:
+          - not_null
+          - non_negative

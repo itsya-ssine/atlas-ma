@@ -1,0 +1,23 @@
+version: 2
+
+sources:
+  - name: tourism
+    description: >
+      Ministry of Tourism open data (data.gov.ma, ODbL), loaded by atlas_ma.stats.load.
+      Values per tourist destination and year, 2012-2020. Keyed by source_file.
+    schema: raw
+    tables:
+      - name: tourism_nuitees_destination
+        description: Overnight stays in classified accommodation, by destination and year.
+        columns:
+          - name: source_file
+          - name: destination_label
+          - name: year
+          - name: value
+      - name: tourism_capacity_destination
+        description: Classified hotel capacity (beds), by destination and year.
+        columns:
+          - name: source_file
+          - name: destination_label
+          - name: year
+          - name: value
