@@ -52,6 +52,7 @@ TOURISM = (
 ONDA_INBOX = "onda"
 ONDA_SUFFIX = ".xlsx"
 _ONDA_NAME_RE = re.compile(r"^onda-dossier-(\d{4})-12\.xlsx$")
+_ONDA_RAW_RE = re.compile(r"^(onda-dossier-\d{4}-12)_\d{4}-\d{2}-\d{2}_[0-9a-f]+\.xlsx$")
 
 
 def onda_source_id(inbox_name: str) -> str | None:
@@ -62,6 +63,12 @@ def onda_source_id(inbox_name: str) -> str | None:
     """
     m = _ONDA_NAME_RE.match(inbox_name)
     return f"onda-dossier-{m[1]}-12" if m else None
+
+
+def onda_raw_source_ids(raw_dir: Path) -> list[str]:
+    """Source ids of the ONDA editions present in ``raw_dir``, oldest edition first."""
+    names = (p.name for p in raw_dir.glob("onda-dossier-*.xlsx"))
+    return sorted({m[1] for name in names if (m := _ONDA_RAW_RE.match(name))})
 
 
 def download_sources(

@@ -7,6 +7,7 @@ from atlas_ma.ingest.download import raw_filename
 from atlas_ma.stats.sources import (
     HCP_POPULATION,
     TOURISM,
+    onda_raw_source_ids,
     onda_source_id,
     register_onda_inbox,
 )
@@ -69,3 +70,16 @@ def test_register_onda_inbox_rejects_misnamed_files(tmp_path: Path) -> None:
         register_onda_inbox(inbox, tmp_path / "raw", date(2026, 12, 12))
 
     assert not (tmp_path / "raw").exists()
+
+
+def test_onda_raw_source_ids(tmp_path: Path) -> None:
+    for name in (
+        "onda-dossier-2025-12_2026-12-12_798487df0b46.xlsx",
+        "onda-dossier-2025-12_2026-12-12_798487df0b46.xlsx.sha256",
+        "onda-dossier-2023-12_2026-12-01_2507973ae958.xlsx",
+        "onda-dossier-2023-12_2026-12-12_aaaaaaaaaaaa.xlsx",
+        "tourism-nuitees-destination_2026-12-12_d2d8df398b23.xlsx",
+    ):
+        (tmp_path / name).touch()
+
+    assert onda_raw_source_ids(tmp_path) == ["onda-dossier-2023-12", "onda-dossier-2025-12"]
