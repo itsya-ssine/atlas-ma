@@ -80,3 +80,108 @@ models:
       - name: geom
         data_tests:
           - not_null
+
+  - name: int_population
+    description: >
+      RGPH 2024 legal population per region, with urban / rural split and counts of
+      provinces and communes. Singular tests check the regions add up to the national
+      total (36,828,330) and the provinces to their region.
+    columns:
+      - name: region_code
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: census_year
+        data_tests:
+          - not_null
+      - name: population
+        data_tests:
+          - not_null
+          - non_negative
+      - name: population_urbain
+        data_tests:
+          - not_null
+          - non_negative
+      - name: population_rural
+        data_tests:
+          - not_null
+          - non_negative
+      - name: n_provinces
+        data_tests:
+          - not_null
+      - name: n_communes
+        data_tests:
+          - not_null
+
+  - name: int_air_traffic
+    description: >
+      Full-year commercial passengers per region and year (ONDA, years present in the
+      loaded editions). All 12 regions every year; 0 when no airport had traffic. A
+      singular test checks each year adds up to ONDA's national TOTAL row.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: ["region_code", "year"]
+    columns:
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: year
+        data_tests:
+          - not_null
+      - name: passengers
+        data_tests:
+          - not_null
+          - non_negative
+      - name: n_airports_with_traffic
+        description: Airports of the region with more than 0 passengers that year.
+        data_tests:
+          - not_null
+
+  - name: int_tourism
+    description: >
+      Overnight stays and classified hotel beds per region and year, 2012-2020 (Ministry
+      of Tourism). All 12 regions every year; null where no destination of the region is
+      covered by the source. A singular test checks the regions add up to the source.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: ["region_code", "year"]
+    columns:
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: year
+        data_tests:
+          - not_null
+      - name: nuitees
+        description: Null = region not covered by the source (not zero).
+        data_tests:
+          - non_negative
+      - name: beds
+        description: Null = region not covered by the source (not zero).
+        data_tests:
+          - non_negative
+      - name: n_destinations_nuitees
+        description: >
+          Destinations behind nuitees. Can differ from n_destinations_beds: Ifrane has beds
+          but no overnight stays in the source, so Fès-Meknès nuitees and beds cover
+          different areas. Compare both counts before dividing one by the other.
+        data_tests:
+          - not_null
+      - name: n_destinations_beds
+        description: Destinations behind beds (see n_destinations_nuitees).
+        data_tests:
+          - not_null

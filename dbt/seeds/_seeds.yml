@@ -33,3 +33,109 @@ seeds:
         data_tests:
           - unique
           - not_null
+
+  - name: provinces
+    description: >
+      The 75 provinces and préfectures of the 2015 scheme, taken once from the HCP RGPH 2024
+      legal-population file (atlas_ma.stats.hcp, province rows). province_code is HCP's
+      geographic code: its region code followed by three digits.
+    config:
+      column_types:
+        province_code: text
+        region_code: text
+        name_fr: text
+    columns:
+      - name: province_code
+        description: HCP geographic code (4 or 5 digits, not zero-padded).
+        data_tests:
+          - unique
+          - not_null
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: name_fr
+        description: HCP label ("Province de ..." or "Préfecture de ..."). Display only.
+        data_tests:
+          - not_null
+
+  - name: airports
+    description: >
+      Airports that appear in ONDA's traffic statistics, with the province they are in.
+      airport_id is a project slug (not every airport has an IATA code).
+    config:
+      column_types:
+        airport_id: text
+        name_fr: text
+        province_code: text
+    columns:
+      - name: airport_id
+        data_tests:
+          - unique
+          - not_null
+      - name: name_fr
+        description: Display only.
+        data_tests:
+          - not_null
+      - name: province_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('provinces')
+                field: province_code
+
+  - name: onda_airport_labels
+    description: >
+      Every spelling of an airport in the ONDA workbooks (labels change between editions,
+      e.g. FES-SAISS and FES), mapped to its airport. Matched exactly, case included. The
+      TOTAL row is not an airport and is not listed.
+    config:
+      column_types:
+        onda_label: text
+        airport_id: text
+    columns:
+      - name: onda_label
+        data_tests:
+          - unique
+          - not_null
+      - name: airport_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('airports')
+                field: airport_id
+
+  - name: tourism_destinations
+    description: >
+      Ministry of Tourism destinations (data.gov.ma files, both spellings) mapped to the
+      region that contains them. Destinations are tourist areas, not administrative units:
+      Oujda-Saidia spans two provinces of the Oriental, so the mapping is to the region.
+    config:
+      column_types:
+        destination_label: text
+        region_code: text
+        province_codes: text
+    columns:
+      - name: destination_label
+        description: Label exactly as in the source file.
+        data_tests:
+          - unique
+          - not_null
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: province_codes
+        description: >
+          Space-separated HCP codes of the provinces the destination covers. Documentation
+          only; joins use region_code.
+        data_tests:
+          - not_null

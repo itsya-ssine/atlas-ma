@@ -1,0 +1,23 @@
+version: 2
+
+sources:
+  - name: hcp
+    description: >
+      HCP (Haut-Commissariat au Plan), RGPH 2024 legal population, loaded by
+      atlas_ma.stats.load. Each load is keyed by source_file; several downloads can coexist.
+    schema: raw
+    tables:
+      - name: hcp_population_legale
+        description: >
+          National, region, province and commune rows of the "Population légale" workbook,
+          each by milieu (total, urbain, rural; communes: total only). Repeated rows of the
+          workbook are already de-duplicated (atlas_ma.stats.hcp).
+        columns:
+          - name: source_file
+          - name: level
+          - name: milieu
+          - name: hcp_code
+            description: HCP geographic code; null for the national row.
+          - name: region_code
+            description: Zero-padded region code, as in the regions seed.
+          - name: population

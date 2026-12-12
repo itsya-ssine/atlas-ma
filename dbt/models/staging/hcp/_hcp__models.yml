@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: stg_hcp__population_legale
+    description: >
+      RGPH 2024 legal population (latest file), one row per level, milieu and code.
+      Province and commune rows carry their region_code; communes also their province_code.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: ["level", "milieu", "hcp_code"]
+    columns:
+      - name: level
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["national", "region", "province", "commune"]
+      - name: milieu
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["total", "urbain", "rural"]
+      - name: region_code
+        description: Null only for the national rows.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: province_code
+        description: Set on province and commune rows.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('provinces')
+                field: province_code
+      - name: population
+        data_tests:
+          - not_null
+          - non_negative
+      - name: local_admin_estimate
+        description: Commune figures supplied by the local administration (seasonal mobility).
