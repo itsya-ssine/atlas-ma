@@ -1,4 +1,4 @@
-"""Download source files into data/raw/ as immutable, checksummed files.
+"""Download (or register local) source files into data/raw/ as immutable, checksummed files.
 
 A raw file is named ``{source}_{YYYY-MM-DD}_{sha256[:12]}{suffix}`` and gets a
 ``.sha256`` sidecar in ``sha256sum`` format. Existing files are never overwritten:
@@ -9,6 +9,7 @@ import hashlib
 import os
 import re
 import uuid
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -16,6 +17,8 @@ from pathlib import Path
 import httpx
 
 SHORT_HASH_LEN = 12
+# Some portals (data.gov.ma) refuse httpx's default python-httpx user agent.
+USER_AGENT = "atlas-ma/0.1"
 CHUNK_SIZE = 1024 * 1024
 _SOURCE_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
@@ -83,6 +86,51 @@ def latest_raw(dest_dir: Path, source: str, suffix: str) -> RawFile:
     return RawFile(path=path, sha256=sha256, size=path.stat().st_size, created=False)
 
 
+def _tmp_path(dest_dir: Path) -> Path:
+    tmp_dir = dest_dir / ".tmp"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    return tmp_dir / f"{uuid.uuid4().hex}.part"
+
+
+def _write_hashed(chunks: Iterable[bytes], tmp_path: Path) -> tuple[str, int]:
+    """Write ``chunks`` to ``tmp_path``; return their sha256 and total size."""
+    digest = hashlib.sha256()
+    size = 0
+    with tmp_path.open("wb") as f:
+        for chunk in chunks:
+            f.write(chunk)
+            digest.update(chunk)
+            size += len(chunk)
+    return digest.hexdigest(), size
+
+
+def _store(
+    tmp_path: Path,
+    sha256: str,
+    size: int,
+    dest_dir: Path,
+    source: str,
+    suffix: str,
+    retrieved: date,
+) -> RawFile:
+    """Move a hashed temporary file into ``dest_dir`` under its raw name, never overwriting.
+
+    If a file with the same source and content already exists, it is returned with
+    ``created=False`` and the temporary file is left for the caller to delete.
+    """
+    existing = _find_existing(dest_dir, source, sha256, suffix)
+    if existing is not None:
+        return RawFile(path=existing, sha256=sha256, size=size, created=False)
+
+    final_path = dest_dir / raw_filename(source, retrieved, sha256, suffix)
+    # os.link fails with FileExistsError instead of replacing the target.
+    os.link(tmp_path, final_path)
+    sidecar = final_path.with_name(final_path.name + ".sha256")
+    with sidecar.open("x") as f:
+        f.write(f"{sha256}  {final_path.name}\n")
+    return RawFile(path=final_path, sha256=sha256, size=size, created=True)
+
+
 def download_raw(
     url: str,
     dest_dir: Path,
@@ -97,35 +145,39 @@ def download_raw(
     source and content already exists, the temporary file is discarded and the
     existing file is returned with ``created=False``.
     """
-    tmp_dir = dest_dir / ".tmp"
-    tmp_dir.mkdir(parents=True, exist_ok=True)
-    tmp_path = tmp_dir / f"{uuid.uuid4().hex}.part"
-
+    tmp_path = _tmp_path(dest_dir)
     owns_client = client is None
-    http = client or httpx.Client(follow_redirects=True, timeout=httpx.Timeout(30.0, read=300.0))
-    digest = hashlib.sha256()
-    size = 0
+    http = client or httpx.Client(
+        follow_redirects=True,
+        timeout=httpx.Timeout(30.0, read=300.0),
+        headers={"User-Agent": USER_AGENT},
+    )
     try:
-        with http.stream("GET", url) as response, tmp_path.open("wb") as f:
+        with http.stream("GET", url) as response:
             response.raise_for_status()
-            for chunk in response.iter_bytes(CHUNK_SIZE):
-                f.write(chunk)
-                digest.update(chunk)
-                size += len(chunk)
-        sha256 = digest.hexdigest()
-
-        existing = _find_existing(dest_dir, source, sha256, suffix)
-        if existing is not None:
-            return RawFile(path=existing, sha256=sha256, size=size, created=False)
-
-        final_path = dest_dir / raw_filename(source, retrieved, sha256, suffix)
-        # os.link fails with FileExistsError instead of replacing the target.
-        os.link(tmp_path, final_path)
-        sidecar = final_path.with_name(final_path.name + ".sha256")
-        with sidecar.open("x") as f:
-            f.write(f"{sha256}  {final_path.name}\n")
-        return RawFile(path=final_path, sha256=sha256, size=size, created=True)
+            sha256, size = _write_hashed(response.iter_bytes(CHUNK_SIZE), tmp_path)
+        return _store(tmp_path, sha256, size, dest_dir, source, suffix, retrieved)
     finally:
         tmp_path.unlink(missing_ok=True)
         if owns_client:
             http.close()
+
+
+def register_raw(src: Path, dest_dir: Path, source: str, suffix: str, retrieved: date) -> RawFile:
+    """Copy a local file (e.g. one downloaded by hand) into ``dest_dir`` as a raw file.
+
+    Same naming, checksum and no-overwrite rules as ``download_raw``. ``src`` is left
+    untouched, so registering it again returns the existing raw file with ``created=False``.
+    """
+
+    def chunks() -> Iterator[bytes]:
+        with src.open("rb") as f:
+            while chunk := f.read(CHUNK_SIZE):
+                yield chunk
+
+    tmp_path = _tmp_path(dest_dir)
+    try:
+        sha256, size = _write_hashed(chunks(), tmp_path)
+        return _store(tmp_path, sha256, size, dest_dir, source, suffix, retrieved)
+    finally:
+        tmp_path.unlink(missing_ok=True)

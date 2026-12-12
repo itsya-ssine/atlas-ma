@@ -5,7 +5,13 @@ from pathlib import Path
 import httpx
 import pytest
 
-from atlas_ma.ingest.download import download_raw, latest_raw, raw_filename, sha256_file
+from atlas_ma.ingest.download import (
+    download_raw,
+    latest_raw,
+    raw_filename,
+    register_raw,
+    sha256_file,
+)
 
 URL = "https://example.test/morocco-latest.osm.pbf"
 SHA_ABC = hashlib.sha256(b"abc").hexdigest()
@@ -117,3 +123,21 @@ def test_latest_raw_rejects_mismatched_sidecar(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="does not match"):
         latest_raw(tmp_path, "geofabrik-morocco", ".osm.pbf")
+
+
+def test_register_raw_copies_local_file_once(tmp_path: Path) -> None:
+    src = tmp_path / "inbox" / "report.pdf"
+    src.parent.mkdir()
+    src.write_bytes(b"abc")
+    raw = tmp_path / "raw"
+
+    first = register_raw(src, raw, "onda-traffic-2024", ".pdf", date(2026, 12, 12))
+    again = register_raw(src, raw, "onda-traffic-2024", ".pdf", date(2026, 12, 13))
+
+    assert first.created
+    assert first.path.name == f"onda-traffic-2024_2026-12-12_{SHA_ABC[:12]}.pdf"
+    assert first.path.read_bytes() == b"abc"
+    assert src.read_bytes() == b"abc"
+    assert not again.created
+    assert again.path == first.path
+    assert list((raw / ".tmp").iterdir()) == []
