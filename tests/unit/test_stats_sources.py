@@ -27,12 +27,14 @@ def test_remote_source_ids_are_unique_and_valid() -> None:
 @pytest.mark.parametrize(
     ("name", "expected"),
     [
-        ("onda-traffic-2024.pdf", "onda-traffic-2024"),
-        ("onda-traffic-2019.pdf", "onda-traffic-2019"),
-        ("onda-traffic-24.pdf", None),
-        ("ONDA-traffic-2024.pdf", None),
-        ("onda-traffic-2024.PDF", None),
-        ("CP Trafic aérien 2025 FR.pdf", None),
+        ("onda-dossier-2025-12.xlsx", "onda-dossier-2025-12"),
+        ("onda-dossier-2023-12.xlsx", "onda-dossier-2023-12"),
+        ("onda-dossier-2025-11.xlsx", None),
+        ("onda-dossier-25-12.xlsx", None),
+        ("ONDA-dossier-2025-12.xlsx", None),
+        ("onda-dossier-2025-12.XLSX", None),
+        ("onda-traffic-2024.pdf", None),
+        ("Dossier+communication+Décembre+2025.xlsx", None),
     ],
 )
 def test_onda_source_id(name: str, expected: str | None) -> None:
@@ -43,13 +45,16 @@ def test_register_onda_inbox(tmp_path: Path) -> None:
     inbox, raw = tmp_path / "inbox", tmp_path / "raw"
     inbox.mkdir()
     (inbox / ".gitkeep").touch()
-    (inbox / "onda-traffic-2019.pdf").write_bytes(b"2019")
-    (inbox / "onda-traffic-2024.pdf").write_bytes(b"2024")
+    (inbox / "onda-dossier-2023-12.xlsx").write_bytes(b"2023")
+    (inbox / "onda-dossier-2025-12.xlsx").write_bytes(b"2025")
 
     first = register_onda_inbox(inbox, raw, date(2026, 12, 12))
     again = register_onda_inbox(inbox, raw, date(2026, 12, 13))
 
-    assert [f.path.name.split("_")[0] for f in first] == ["onda-traffic-2019", "onda-traffic-2024"]
+    assert [f.path.name.split("_")[0] for f in first] == [
+        "onda-dossier-2023-12",
+        "onda-dossier-2025-12",
+    ]
     assert all(f.created for f in first)
     assert not any(f.created for f in again)
 
@@ -57,10 +62,10 @@ def test_register_onda_inbox(tmp_path: Path) -> None:
 def test_register_onda_inbox_rejects_misnamed_files(tmp_path: Path) -> None:
     inbox = tmp_path / "inbox"
     inbox.mkdir()
-    (inbox / "onda-traffic-2024.pdf").write_bytes(b"2024")
-    (inbox / "CP Trafic 2025.pdf").write_bytes(b"x")
+    (inbox / "onda-dossier-2025-12.xlsx").write_bytes(b"2025")
+    (inbox / "Dossier communication Novembre 2025.xlsx").write_bytes(b"x")
 
-    with pytest.raises(ValueError, match=r"CP Trafic 2025\.pdf"):
+    with pytest.raises(ValueError, match=r"Novembre 2025\.xlsx"):
         register_onda_inbox(inbox, tmp_path / "raw", date(2026, 12, 12))
 
     assert not (tmp_path / "raw").exists()

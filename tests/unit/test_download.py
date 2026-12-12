@@ -126,16 +126,16 @@ def test_latest_raw_rejects_mismatched_sidecar(tmp_path: Path) -> None:
 
 
 def test_register_raw_copies_local_file_once(tmp_path: Path) -> None:
-    src = tmp_path / "inbox" / "report.pdf"
+    src = tmp_path / "inbox" / "report.xlsx"
     src.parent.mkdir()
     src.write_bytes(b"abc")
     raw = tmp_path / "raw"
 
-    first = register_raw(src, raw, "onda-traffic-2024", ".pdf", date(2026, 12, 12))
-    again = register_raw(src, raw, "onda-traffic-2024", ".pdf", date(2026, 12, 13))
+    first = register_raw(src, raw, "onda-dossier-2025-12", ".xlsx", date(2026, 12, 12))
+    again = register_raw(src, raw, "onda-dossier-2025-12", ".xlsx", date(2026, 12, 13))
 
     assert first.created
-    assert first.path.name == f"onda-traffic-2024_2026-12-12_{SHA_ABC[:12]}.pdf"
+    assert first.path.name == f"onda-dossier-2025-12_2026-12-12_{SHA_ABC[:12]}.xlsx"
     assert first.path.read_bytes() == b"abc"
     assert src.read_bytes() == b"abc"
     assert not again.created

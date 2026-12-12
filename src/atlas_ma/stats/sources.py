@@ -1,8 +1,10 @@
 """Where the phase 3 statistics files come from (see docs/data_sources.md, ADR 0004).
 
 HCP and data.gov.ma serve their files directly, so they are downloaded. ONDA's site
-answers automated clients with a bot check (HTTP 403), so its yearly press-release PDFs
-are downloaded by hand into the inbox and registered from there.
+answers automated clients with a bot check (HTTP 403), so its monthly "Dossier
+communication" workbooks are downloaded by hand into the inbox and registered from there.
+Only the December editions are kept: their year-to-date columns are full-year totals,
+for the current year and one or two earlier years.
 """
 
 import re
@@ -48,17 +50,18 @@ TOURISM = (
 )
 
 ONDA_INBOX = "onda"
-ONDA_SUFFIX = ".pdf"
-_ONDA_NAME_RE = re.compile(r"^onda-traffic-(\d{4})\.pdf$")
+ONDA_SUFFIX = ".xlsx"
+_ONDA_NAME_RE = re.compile(r"^onda-dossier-(\d{4})-12\.xlsx$")
 
 
 def onda_source_id(inbox_name: str) -> str | None:
-    """Map an inbox file name such as ``onda-traffic-2024.pdf`` to its source id.
+    """Map an inbox file name such as ``onda-dossier-2025-12.xlsx`` to its source id.
 
-    Returns None for any other name, so stray files are never ingested.
+    Returns None for any other name (including other months), so stray files are never
+    ingested.
     """
     m = _ONDA_NAME_RE.match(inbox_name)
-    return f"onda-traffic-{m[1]}" if m else None
+    return f"onda-dossier-{m[1]}-12" if m else None
 
 
 def download_sources(
@@ -69,7 +72,7 @@ def download_sources(
 
 
 def register_onda_inbox(inbox_dir: Path, raw_dir: Path, retrieved: date) -> list[RawFile]:
-    """Register every correctly named PDF of the ONDA inbox as a raw file.
+    """Register every correctly named workbook of the ONDA inbox as a raw file.
 
     Raises if the inbox holds a file with another name: a typo would otherwise be
     ignored silently and that year would be missing.
@@ -79,7 +82,7 @@ def register_onda_inbox(inbox_dir: Path, raw_dir: Path, retrieved: date) -> list
     unexpected = [p.name for p, source_id in source_ids.items() if source_id is None]
     if unexpected:
         raise ValueError(
-            f"unexpected files in {inbox_dir} (expected onda-traffic-YYYY.pdf): {unexpected}"
+            f"unexpected files in {inbox_dir} (expected onda-dossier-YYYY-12.xlsx): {unexpected}"
         )
     return [
         register_raw(p, raw_dir, source_id, ONDA_SUFFIX, retrieved)

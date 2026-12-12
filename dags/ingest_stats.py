@@ -3,8 +3,9 @@
 One task per source family, each updating its own asset. A task that saves no new file is
 skipped, so it emits no asset event and nothing downstream reruns for unchanged data.
 
-ONDA cannot be downloaded automatically (bot check, HTTP 403): its yearly PDFs are saved by
-hand into data/inbox/onda/ as onda-traffic-YYYY.pdf, and this DAG registers them.
+ONDA cannot be downloaded automatically (bot check, HTTP 403): its December "Dossier
+communication" workbooks are saved by hand into data/inbox/onda/ as onda-dossier-YYYY-12.xlsx,
+and this DAG registers them.
 
 Orchestration only: sources and file handling live in atlas_ma.stats.sources.
 """
