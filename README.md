@@ -10,11 +10,32 @@ Infrastructure access and tourism pressure across Morocco's 12 regions.
 **Stack:** Python (uv), PostgreSQL + PostGIS, dbt, Airflow, Docker Compose.
 Spark + Sedona come later, as a benchmark.
 
-> Work in progress: phases 2 and 3 done. OSM hospitals, schools, bus stops and settlements are
+> Work in progress: phases 2 to 4 done. OSM hospitals, schools, bus stops and settlements are
 > assigned to the 12 regions; population (HCP RGPH 2024), airport traffic (ONDA, 2019 and
 > 2022–2025) and tourism (Ministry of Tourism, 2012–2020) are loaded and modelled per region
-> with dbt.
+> with dbt, and combined into per-region indicator marts.
 > Architecture diagram arrives in phase 5.
+
+## Outputs
+
+The dbt marts, in the `marts` schema (definitions in
+[ADR 0005](docs/decisions/0005-indicator-definitions.md)):
+
+| Mart | One row per | Holds |
+|---|---|---|
+| `mart_region_indicators` | region | hospitals, schools and bus stops per 100k; town distance to the nearest hospital; air traffic 2019 and 2024; tourism 2014 and 2019 |
+| `mart_settlement_hospital_access` | settlement | nearest hospital and straight-line distance, for maps |
+| `mart_region_year` | region and year | passengers, overnight stays and hotel beds, 2012–2025 |
+
+Facility counts are what OpenStreetMap has mapped, not official figures, and distances
+are straight-line, not by road. Example:
+
+```sql
+select name_fr, hospitals_per_100k, town_hospital_km_median,
+       passengers_growth_2019_2024, nuitees_per_1000_inhabitants_2019
+from marts.mart_region_indicators
+order by hospitals_per_100k;
+```
 
 ## Development
 
@@ -37,6 +58,7 @@ make dag-test DAG=ingest_geofabrik_morocco   # one run: downloads the OSM extrac
 make dag-test DAG=osm_to_warehouse           # loads it into PostGIS and runs the OSM dbt models
 make dag-test DAG=ingest_stats               # downloads HCP + tourism, registers ONDA (see below)
 make dag-test DAG=stats_to_warehouse         # loads them into PostGIS and runs the stats dbt models
+make dag-test DAG=build_marts                # builds the marts from both branches
 make dbt-build         # all dbt seeds, models and tests
 make down
 ```

@@ -14,7 +14,7 @@ sources ──► Airflow DAGs ──► data/raw (immutable, checksummed)
 
 | Branch | Ingest DAG (asset) | Load + dbt DAG | Raw tables | Intermediate models |
 |---|---|---|---|---|
-| OSM | `ingest_geofabrik_morocco` (`geofabrik_morocco_osm`) | `osm_to_warehouse` | `raw.osm_features`, `raw.osm_boundaries` | `int_regions`, `int_facilities`, `int_settlements` |
+| OSM | `ingest_geofabrik_morocco` (`geofabrik_morocco_osm`) | `osm_to_warehouse` | `raw.osm_features`, `raw.osm_boundaries` | `int_regions`, `int_facilities`, `int_settlements`, `int_settlement_hospital_access` |
 | Stats | `ingest_stats` (`hcp_population`, `onda_traffic`, `tourism_stats`) | `stats_to_warehouse` | `raw.hcp_population_legale`, `raw.onda_airport_traffic`, `raw.tourism_nuitees_destination`, `raw.tourism_capacity_destination` | `int_population`, `int_air_traffic`, `int_tourism` |
 
 - Each ingest task updates its asset only when it saves a new raw file, so the load DAG
@@ -28,3 +28,24 @@ sources ──► Airflow DAGs ──► data/raw (immutable, checksummed)
 - Reference seeds (`dbt/seeds/`): `regions`, `provinces`, `airports`,
   `onda_airport_labels`, `tourism_destinations`. Every join to a region goes through
   `region_code`.
+
+## Marts
+
+The marts join both branches, so they have their own DAG. When a branch's `dbt_build`
+succeeds, it updates that branch's asset (`osm_models` or `stats_models`). `build_marts`
+runs after either one and builds `models/marts` with its tests.
+
+```
+osm_to_warehouse   ──(osm_models)────┐
+                                     ├──► build_marts
+stats_to_warehouse ──(stats_models)──┘
+```
+
+| Mart | Grain | Use |
+|---|---|---|
+| `mart_region_indicators` | region (12 rows) | facilities per 100k, town distance to the nearest hospital, air traffic 2019/2024, tourism 2014/2019 |
+| `mart_settlement_hospital_access` | settlement (city, town, village) | maps: each settlement with its nearest hospital and distance |
+| `mart_region_year` | region × year (2012–2025) | charts: passengers, overnight stays, beds |
+
+Definitions (towns, distances, years, nulls): ADR 0005. `build_marts` fails on a missing
+relation until both branch DAGs have run once.

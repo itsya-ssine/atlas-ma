@@ -14,7 +14,7 @@ Status: all sources verified (OSM in phase 2, statistics in phase 3). Raw copies
 ## Open questions to check (from the phase 0 review)
 
 1. ~~Boundaries: whichever source we use must show all 12 regions in the 2015 scheme (see ADR 0001).~~ Verified for OSM admin_level=4 (phase 2).
-2. OSM completeness bias: compare OSM counts with official counts (health map, education statistics).
+2. OSM completeness bias: compare OSM counts with official counts (health map, education statistics). Deferred to phase 5 (quality checks); marts label their counts as OSM (ADR 0005).
 3. ~~Bus stops: probably well mapped only in big cities.~~ Confirmed: 6 or fewer in each of the 3 southern regions. ADR 0003; decide in phase 4.
 4. ~~Tag definitions: hospital vs clinic, node vs polygon deduplication.~~ Decided in ADR 0003.
 5. ~~Tourism granularity.~~ Overnight stays and beds by destination (12–13 tourist areas), classified accommodation only, 2012–2020. Mapped to regions by a seed. ADR 0004.
@@ -23,4 +23,4 @@ Status: all sources verified (OSM in phase 2, statistics in phase 3). Raw copies
 8. ~~HCP 2024 format.~~ One Excel sheet with commune-level rows and geographic codes.
 9. ~~COVID break.~~ Reference year 2024, pre-COVID baseline 2019. ADR 0004.
 10. Name spellings (FR/AR): join on codes from the `regions` seed.
-11. What counts as a "town", and straight-line vs road distance.
+11. ~~What counts as a "town", and straight-line vs road distance.~~ Town = OSM `place=city|town`, villages as a side figure; straight-line geodesic distance to the nearest hospital in any region. ADR 0005.
