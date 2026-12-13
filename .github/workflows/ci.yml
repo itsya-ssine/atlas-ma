@@ -87,7 +87,7 @@ jobs:
       - name: dbt unit tests
         run: |
           uv run dbt seed --project-dir dbt --profiles-dir dbt
-          uv run dbt run --empty --project-dir dbt --profiles-dir dbt --select +mart_region_indicators
+          uv run dbt run --empty --project-dir dbt --profiles-dir dbt --select +path:models/marts
           uv run dbt test --project-dir dbt --profiles-dir dbt --select test_type:unit
 
   # Later: DAG import check in CI (locally: make dag-check; needs the Airflow image)

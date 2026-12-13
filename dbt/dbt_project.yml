@@ -7,6 +7,11 @@ seed-paths: ["seeds"]
 macro-paths: ["macros"]
 test-paths: ["tests"]
 
+vars:
+  # Relative change of a region's OSM facility count, between two loads, that triggers
+  # the drift warning (assert_indicator_drift_within_bounds).
+  drift_max_change: 0.2
+
 flags:
   send_anonymous_usage_stats: false
 

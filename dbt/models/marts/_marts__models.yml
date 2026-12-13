@@ -282,6 +282,58 @@ models:
       - name: coverage_rank
         description: 1 = the region with the highest coverage_ratio in this category.
 
+  - name: mart_region_indicators_history
+    description: >
+      Incremental: one snapshot of the key region figures per distinct set of input files
+      (inputs_key), kept across loads to detect drift (ADR 0006). A set of files already
+      recorded is not inserted again, so rebuilding is a no-op; full_refresh is disabled.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: ["inputs_key", "region_code"]
+    columns:
+      - name: inputs_key
+        description: md5 of the sorted raw file names used by the staging models.
+        data_tests:
+          - not_null
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: first_seen_at
+        description: Start time of the dbt run that first built from these input files.
+        data_tests:
+          - not_null
+      - name: input_files
+        description: The raw file names behind inputs_key, comma-separated.
+
+  - name: mart_region_indicators_drift
+    description: >
+      The latest snapshot of mart_region_indicators_history next to the previous one, per
+      region, with relative changes of the OSM facility counts and two flags. Empty until
+      two snapshots exist. The warn-level test assert_indicator_drift_within_bounds lists
+      the flagged rows.
+    columns:
+      - name: region_code
+        data_tests:
+          - unique
+          - not_null
+      - name: hospitals_change
+        description: (latest - previous) / max(previous, 1). Same for schools and bus stops.
+      - name: facility_counts_drifted
+        description: A facility count changed by more than var('drift_max_change').
+        data_tests:
+          - not_null
+      - name: published_figures_changed
+        description: >
+          Population 2024, passengers 2019 or 2024, stays 2014 or 2019, or beds 2019
+          changed: published figures for past years should not move.
+        data_tests:
+          - not_null
+
 unit_tests:
   - name: test_mart_region_indicators_rates_and_nulls
     description: >
@@ -503,3 +555,29 @@ unit_tests:
         - {region_code: "02", category: hospital, osm_count: 0, official_count: 0, official_public_count: 0, official_private_count: 0, official_year: 2024, coverage_ratio: null, national_coverage_ratio: 0.5, coverage_rank: 2}
         - {region_code: "01", category: school, osm_count: 1, official_count: 4, official_public_count: 4, official_private_count: null, official_year: 2021, coverage_ratio: 0.25, national_coverage_ratio: 0.4, coverage_rank: 2}
         - {region_code: "02", category: school, osm_count: 1, official_count: 1, official_public_count: 1, official_private_count: null, official_year: 2021, coverage_ratio: 1.0, national_coverage_ratio: 0.4, coverage_rank: 1}
+
+  - name: test_mart_region_indicators_drift
+    description: >
+      Compares the two most recent snapshots only (the oldest is ignored). Region 01: +30 %
+      hospitals (over 20 %) drifts; region 02: +1 school from 4 is 25 % and drifts, with no
+      hospital before or after (change 0, no division by zero); region 03: a revised 2019
+      passenger count is a changed published figure, with no facility drift.
+    model: mart_region_indicators_drift
+    overrides:
+      vars:
+        drift_max_change: 0.2
+    given:
+      - input: ref('mart_region_indicators_history')
+        rows:
+          - {inputs_key: "a", region_code: "01", first_seen_at: "2026-01-01", n_hospitals: 1, n_schools: 1, n_bus_stops: 1, passengers_2019: 999}
+          - {inputs_key: "b", region_code: "01", first_seen_at: "2026-02-01", n_hospitals: 10, n_schools: 10, n_bus_stops: 10, passengers_2019: 5}
+          - {inputs_key: "c", region_code: "01", first_seen_at: "2026-03-01", n_hospitals: 13, n_schools: 10, n_bus_stops: 10, passengers_2019: 5}
+          - {inputs_key: "b", region_code: "02", first_seen_at: "2026-02-01", n_hospitals: 0, n_schools: 4, n_bus_stops: 0, passengers_2019: 5}
+          - {inputs_key: "c", region_code: "02", first_seen_at: "2026-03-01", n_hospitals: 0, n_schools: 5, n_bus_stops: 0, passengers_2019: 5}
+          - {inputs_key: "b", region_code: "03", first_seen_at: "2026-02-01", n_hospitals: 5, n_schools: 5, n_bus_stops: 5, passengers_2019: 5}
+          - {inputs_key: "c", region_code: "03", first_seen_at: "2026-03-01", n_hospitals: 5, n_schools: 5, n_bus_stops: 5, passengers_2019: 6}
+    expect:
+      rows:
+        - {region_code: "01", previous_inputs_key: "b", latest_inputs_key: "c", hospitals_change: 0.3, schools_change: 0, facility_counts_drifted: true, published_figures_changed: false}
+        - {region_code: "02", previous_inputs_key: "b", latest_inputs_key: "c", hospitals_change: 0, schools_change: 0.25, facility_counts_drifted: true, published_figures_changed: false}
+        - {region_code: "03", previous_inputs_key: "b", latest_inputs_key: "c", hospitals_change: 0, schools_change: 0, facility_counts_drifted: false, published_figures_changed: true}
