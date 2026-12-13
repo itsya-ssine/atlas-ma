@@ -1,4 +1,9 @@
-{{ config(indexes=[{'columns': ['geom'], 'type': 'gist'}, {'columns': ['region_code']}]) }}
+-- ADR 0002: distance queries (nearest hospital) run on geography, so they need an
+-- expression index; dbt's `indexes` config only takes plain columns.
+{{ config(
+    indexes=[{'columns': ['geom'], 'type': 'gist'}, {'columns': ['region_code']}],
+    post_hook="create index on {{ this }} using gist ((geom::geography))"
+) }}
 
 -- Hospitals, schools and bus stops as points, deduplicated, with their region.
 with
