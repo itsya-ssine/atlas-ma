@@ -90,4 +90,24 @@ jobs:
           uv run dbt run --empty --project-dir dbt --profiles-dir dbt --select +path:models/marts
           uv run dbt test --project-dir dbt --profiles-dir dbt --select test_type:unit
 
-  # Later: DAG import check in CI (locally: make dag-check; needs the Airflow image)
+  # Every DAG imports cleanly in the real Airflow image (locally: make dag-check).
+  dags:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the Airflow image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/airflow/Dockerfile
+          tags: atlas-ma-airflow:ci
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # No database needed: the check only parses the DAG files. -i passes the script on
+      # stdin; the image's entrypoint runs `python` commands directly.
+      - name: DAG import check
+        run: |
+          docker run --rm -i -v "$PWD/dags:/opt/airflow/dags:ro" atlas-ma-airflow:ci \
+            python - < tests/dags/check_dag_integrity.py
