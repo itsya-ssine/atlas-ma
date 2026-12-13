@@ -1,0 +1,397 @@
+version: 2
+
+models:
+  - name: mart_region_indicators
+    description: >
+      One row per region (all 12): OSM facilities per capita, distance from towns to the
+      nearest hospital, air traffic 2019 and 2024, and tourism 2014 and 2019. Every column
+      carries the year of its figure. Facility counts are what OpenStreetMap has mapped,
+      not official counts (comparison with official figures: phase 5). Rates are plain
+      ratios (growth 0.5 = +50 %). Definitions: ADR 0004 and ADR 0005.
+    data_tests:
+      - row_count:
+          arguments:
+            n: 12
+    columns:
+      - name: region_code
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: name_fr
+        description: Display only; join on region_code.
+        data_tests:
+          - not_null
+      - name: area_km2
+        description: Geodesic area of the OSM boundary (ADR 0002).
+        data_tests:
+          - not_null
+      - name: population_2024
+        description: RGPH 2024 legal population.
+        data_tests:
+          - not_null
+          - non_negative
+      - name: population_urbain_2024
+        data_tests:
+          - not_null
+      - name: urban_share_2024
+      - name: density_per_km2_2024
+      - name: n_hospitals
+        description: OSM hospitals (ADR 0003). 0 when none is mapped.
+        data_tests:
+          - not_null
+          - non_negative
+      - name: n_schools
+        data_tests:
+          - not_null
+          - non_negative
+      - name: n_bus_stops
+        description: >
+          OSM bus stops. Mapped almost only in large cities (5 or 6 in each southern
+          region): not a reliable regional indicator.
+        data_tests:
+          - not_null
+          - non_negative
+      - name: hospitals_per_100k
+        data_tests:
+          - not_null
+          - non_negative
+      - name: schools_per_100k
+        data_tests:
+          - not_null
+          - non_negative
+      - name: bus_stops_per_100k_urban
+        description: >
+          Bus stops per 100,000 urban inhabitants. Low coverage outside cities; kept out
+          of the ranks and of the comparison with national rates.
+      - name: hospitals_per_100k_rank
+        description: 1 = most hospitals per inhabitant.
+        data_tests:
+          - not_null
+      - name: schools_per_100k_rank
+        description: 1 = most schools per inhabitant.
+        data_tests:
+          - not_null
+      - name: hospitals_per_100k_vs_national
+        description: >
+          Regional rate divided by the pooled national rate (all facilities / all
+          population). Below 1 = thinner than the country as a whole.
+      - name: schools_per_100k_vs_national
+        description: See hospitals_per_100k_vs_national.
+      - name: n_towns
+        description: Settlements with OSM place=city or town (ADR 0005).
+        data_tests:
+          - not_null
+      - name: town_hospital_km_mean
+        description: >
+          Mean straight-line geodesic distance from a town to its nearest hospital, which
+          can be in another region. Not road distance.
+      - name: town_hospital_km_median
+      - name: town_hospital_km_max
+      - name: share_towns_over_50km
+        description: Share of towns more than 50 km from the nearest hospital.
+      - name: n_villages
+        description: >
+          OSM place=village. Side figure only: village mapping is very uneven between
+          regions (Souss-Massa has over 3,000, Dakhla-Oued Ed-Dahab 24).
+        data_tests:
+          - not_null
+      - name: village_hospital_km_median
+        description: See n_villages for the coverage caveat.
+      - name: passengers_2019
+        description: ONDA commercial passengers, 2019 (pre-COVID baseline).
+        data_tests:
+          - not_null
+          - non_negative
+      - name: passengers_2024
+        data_tests:
+          - not_null
+          - non_negative
+      - name: passengers_growth_2019_2024
+        description: >
+          (2024 - 2019) / 2019. Null when 2019 is 0. Small airports give extreme rates
+          (Béni Mellal): read it next to the absolute values.
+      - name: passengers_per_inhabitant_2024
+      - name: tourism_covered
+        description: >
+          True when the Ministry of Tourism series has at least one destination in the
+          region in 2019. When false, every tourism column is null ("no data", not 0).
+        data_tests:
+          - not_null
+      - name: nuitees_2014
+        description: Overnight stays in classified accommodation, 2014.
+        data_tests:
+          - non_negative
+      - name: nuitees_2019
+        data_tests:
+          - non_negative
+      - name: nuitees_growth_2014_2019
+        description: (2019 - 2014) / 2014, a 5-year window like air traffic's.
+      - name: beds_2019
+        data_tests:
+          - non_negative
+      - name: nuitees_per_1000_inhabitants_2019
+        description: >
+          Tourism pressure: 2019 overnight stays per 1,000 inhabitants. The denominator is
+          the 2024 census, the only population loaded.
+      - name: nuitees_per_bed_2019
+        description: >
+          Null unless stays and beds come from the same destinations (not the case for
+          Fès-Meknès, ADR 0004).
+      - name: osm_source_file
+        description: Raw OSM extract the facility counts come from.
+        data_tests:
+          - not_null
+
+  - name: mart_settlement_hospital_access
+    description: >
+      One row per OSM settlement (city, town, village) with its nearest hospital and the
+      straight-line geodesic distance, for maps. settlement_class 'town' is the headline
+      class; village coverage depends on mapping effort (ADR 0005).
+    columns:
+      - name: feature_id
+        data_tests:
+          - unique
+          - not_null
+      - name: settlement_class
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["town", "village"]
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: nearest_hospital_feature_id
+        data_tests:
+          - not_null
+      - name: is_cross_region
+        description: True when the nearest hospital is in another region.
+        data_tests:
+          - not_null
+      - name: distance_km
+        description: Straight-line geodesic distance, not road distance.
+        data_tests:
+          - not_null
+          - non_negative
+      - name: geom
+        description: Settlement point, EPSG:4326.
+        data_tests:
+          - not_null
+
+  - name: mart_region_year
+    description: >
+      Region x year series (every region, every year either source covers) of air
+      passengers (ONDA: 2019, 2022-2025) and tourism (2012-2020). Null = no figure for
+      that year or region, never a zero.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: ["region_code", "year"]
+    columns:
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: year
+        data_tests:
+          - not_null
+      - name: passengers
+        description: Null for years ONDA data does not cover.
+        data_tests:
+          - non_negative
+      - name: nuitees
+        description: Null outside 2012-2020 and for the regions the source does not cover.
+        data_tests:
+          - non_negative
+      - name: beds
+        data_tests:
+          - non_negative
+      - name: tourism_covered
+        description: Null for years outside the tourism series.
+
+unit_tests:
+  - name: test_mart_region_indicators_rates_and_nulls
+    description: >
+      Per-capita rates, national comparison, town distance aggregates, growth and tourism
+      pressure. Region 02 has no mapped hospital, no 2019 traffic and no tourism coverage:
+      its rates are 0, its growth and tourism figures null.
+    model: mart_region_indicators
+    given:
+      - input: ref('regions')
+        rows:
+          - {region_code: "01", name_fr: "Région A"}
+          - {region_code: "02", name_fr: "Région B"}
+      # dbt casts mock columns to their information_schema type, which is USER-DEFINED
+      # for PostGIS geometry: inputs with a geometry column are given as SQL instead.
+      - input: ref('int_regions')
+        format: sql
+        rows: |
+          select
+              region_code, null::text as name_fr, null::text as name_ar,
+              null::bigint as osm_relation_id, null::geometry as geom,
+              area_km2::double precision as area_km2
+          from (values ('01', 100), ('02', 50)) as v (region_code, area_km2)
+      - input: ref('int_population')
+        rows:
+          - {region_code: "01", population: 100000, population_urbain: 50000}
+          - {region_code: "02", population: 100000, population_urbain: 40000}
+      - input: ref('int_facilities')
+        format: sql
+        rows: |
+          select
+              feature_id, null::char(1) as osm_type, null::bigint as osm_id, category,
+              null::text as name, null::text as name_fr, null::text as name_ar,
+              null::boolean as is_area, region_code, null::geometry as geom,
+              null::geometry as footprint_geom, 'osm.pbf'::text as source_file
+          from (
+              values
+                  ('h1', 'hospital', '01'),
+                  ('h2', 'hospital', '01'),
+                  ('s1', 'school', '01'),
+                  ('s2', 'school', '02'),
+                  ('b1', 'bus_stop', '01')
+          ) as v (feature_id, category, region_code)
+      - input: ref('int_settlement_hospital_access')
+        format: sql
+        rows: |
+          select
+              feature_id, null::char(1) as osm_type, null::bigint as osm_id,
+              null::text as place, settlement_class, null::text as name,
+              null::text as name_fr, null::text as name_ar, region_code,
+              null::geometry as geom, null::text as nearest_hospital_feature_id,
+              null::text as nearest_hospital_region_code, null::boolean as is_cross_region,
+              distance_km::double precision as distance_km
+          from (
+              values
+                  ('t1', 'town', '01', 10),
+                  ('t2', 'town', '01', 20),
+                  ('t3', 'town', '01', 60),
+                  ('t4', 'town', '01', 70),
+                  ('v1', 'village', '01', 5)
+          ) as v (feature_id, settlement_class, region_code, distance_km)
+      - input: ref('int_air_traffic')
+        rows:
+          - {region_code: "01", year: 2019, passengers: 100}
+          - {region_code: "01", year: 2024, passengers: 150}
+          - {region_code: "02", year: 2019, passengers: 0}
+          - {region_code: "02", year: 2024, passengers: 10}
+      - input: ref('int_tourism')
+        rows:
+          - {region_code: "01", year: 2014, nuitees: 1000, beds: 8, n_destinations_nuitees: 1, n_destinations_beds: 1}
+          - {region_code: "01", year: 2019, nuitees: 1500, beds: 10, n_destinations_nuitees: 1, n_destinations_beds: 1}
+          - {region_code: "02", year: 2014, n_destinations_nuitees: 0, n_destinations_beds: 0}
+          - {region_code: "02", year: 2019, n_destinations_nuitees: 0, n_destinations_beds: 0}
+    expect:
+      rows:
+        - region_code: "01"
+          density_per_km2_2024: 1000
+          n_hospitals: 2
+          hospitals_per_100k: 2
+          hospitals_per_100k_rank: 1
+          hospitals_per_100k_vs_national: 2
+          schools_per_100k_vs_national: 1
+          bus_stops_per_100k_urban: 2
+          n_towns: 4
+          town_hospital_km_mean: 40
+          town_hospital_km_median: 40
+          town_hospital_km_max: 70
+          share_towns_over_50km: 0.5
+          n_villages: 1
+          village_hospital_km_median: 5
+          passengers_growth_2019_2024: 0.5
+          passengers_per_inhabitant_2024: 0.0015
+          tourism_covered: true
+          nuitees_growth_2014_2019: 0.5
+          nuitees_per_1000_inhabitants_2019: 15
+          nuitees_per_bed_2019: 150
+          osm_source_file: "osm.pbf"
+        - region_code: "02"
+          density_per_km2_2024: 2000
+          n_hospitals: 0
+          hospitals_per_100k: 0
+          hospitals_per_100k_rank: 2
+          hospitals_per_100k_vs_national: 0
+          schools_per_100k_vs_national: 1
+          bus_stops_per_100k_urban: 0
+          n_towns: 0
+          town_hospital_km_mean: null
+          town_hospital_km_median: null
+          town_hospital_km_max: null
+          share_towns_over_50km: null
+          n_villages: 0
+          village_hospital_km_median: null
+          passengers_growth_2019_2024: null
+          passengers_per_inhabitant_2024: 0.0001
+          tourism_covered: false
+          nuitees_growth_2014_2019: null
+          nuitees_per_1000_inhabitants_2019: null
+          nuitees_per_bed_2019: null
+          osm_source_file: "osm.pbf"
+
+  - name: test_mart_region_indicators_stays_per_bed
+    description: >
+      Stays per bed is only computed when stays and beds come from the same number of
+      destinations (Fès-Meknès: Ifrane has beds but no stays).
+    model: mart_region_indicators
+    given:
+      - input: ref('regions')
+        rows:
+          - {region_code: "03", name_fr: "Région C"}
+      - input: ref('int_regions')
+        format: sql
+        rows: |
+          select
+              region_code, null::text as name_fr, null::text as name_ar,
+              null::bigint as osm_relation_id, null::geometry as geom,
+              area_km2::double precision as area_km2
+          from (values ('03', 100)) as v (region_code, area_km2)
+      - input: ref('int_population')
+        rows:
+          - {region_code: "03", population: 1000, population_urbain: 500}
+      - input: ref('int_facilities')
+        format: sql
+        rows: |
+          select
+              feature_id, null::char(1) as osm_type, null::bigint as osm_id, category,
+              null::text as name, null::text as name_fr, null::text as name_ar,
+              null::boolean as is_area, region_code, null::geometry as geom,
+              null::geometry as footprint_geom, 'osm.pbf'::text as source_file
+          from (values (null::text, null::text, null::text)) as v (feature_id, category, region_code)
+          where false
+      - input: ref('int_settlement_hospital_access')
+        format: sql
+        rows: |
+          select
+              feature_id, null::char(1) as osm_type, null::bigint as osm_id,
+              null::text as place, settlement_class, null::text as name,
+              null::text as name_fr, null::text as name_ar, region_code,
+              null::geometry as geom, null::text as nearest_hospital_feature_id,
+              null::text as nearest_hospital_region_code, null::boolean as is_cross_region,
+              distance_km::double precision as distance_km
+          from (values (null::text, null::text, null::text, null::float8))
+              as v (feature_id, settlement_class, region_code, distance_km)
+          where false
+      - input: ref('int_air_traffic')
+        rows: []
+      - input: ref('int_tourism')
+        rows:
+          - {region_code: "03", year: 2019, nuitees: 600, beds: 20, n_destinations_nuitees: 1, n_destinations_beds: 2}
+    expect:
+      rows:
+        - region_code: "03"
+          tourism_covered: true
+          nuitees_per_1000_inhabitants_2019: 600
+          nuitees_per_bed_2019: null
+          passengers_2019: null
+          n_hospitals: 0
