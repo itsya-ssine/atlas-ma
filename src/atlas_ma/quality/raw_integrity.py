@@ -70,14 +70,18 @@ def _check_file(path: Path) -> list[RawIssue]:
     return issues
 
 
-def verify_raw_dir(raw_dir: Path) -> list[RawIssue]:
-    """Re-hash every raw file in ``raw_dir`` and return the issues found (empty if none).
+def raw_dir_files(raw_dir: Path) -> list[Path]:
+    """Files ``verify_raw_dir`` checks: data files and sidecars, sorted by name.
 
     Hidden entries (``.tmp/``, ``.gitkeep``) and subdirectories are skipped.
     """
-    files = sorted(p for p in raw_dir.iterdir() if p.is_file() and not p.name.startswith("."))
+    return sorted(p for p in raw_dir.iterdir() if p.is_file() and not p.name.startswith("."))
+
+
+def verify_raw_dir(raw_dir: Path) -> list[RawIssue]:
+    """Re-hash every raw file in ``raw_dir`` and return the issues found (empty if none)."""
     issues = []
-    for path in files:
+    for path in raw_dir_files(raw_dir):
         if path.name.endswith(SIDECAR_SUFFIX):
             data_file = path.with_name(path.name.removesuffix(SIDECAR_SUFFIX))
             if not data_file.is_file():

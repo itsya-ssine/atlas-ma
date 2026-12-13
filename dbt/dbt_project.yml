@@ -30,3 +30,10 @@ models:
 seeds:
   atlas_ma:
     +schema: reference
+
+data_tests:
+  atlas_ma:
+    # Keep the rows that make a data test fail (or warn), one table per test in schema
+    # quality, overwritten at each run. The data_quality DAG records the run results.
+    +store_failures: true
+    +schema: quality

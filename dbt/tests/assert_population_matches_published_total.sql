@@ -21,9 +21,9 @@ national as (
 
 summed as (
     select
-        sum(population) as population,
-        sum(population_urbain) as population_urbain,
-        sum(population_rural) as population_rural
+        sum(population) as regions_population,
+        sum(population_urbain) as regions_population_urbain,
+        sum(population_rural) as regions_population_rural
     from regions
 )
 
@@ -31,6 +31,6 @@ select national.*, summed.*
 from national
 cross join summed
 where national.population <> 36828330
-    or summed.population <> national.population
-    or summed.population_urbain <> national.population_urbain
-    or summed.population_rural <> national.population_rural
+    or summed.regions_population <> national.population
+    or summed.regions_population_urbain <> national.population_urbain
+    or summed.regions_population_rural <> national.population_rural
