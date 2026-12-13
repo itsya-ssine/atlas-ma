@@ -61,9 +61,33 @@ jobs:
       - name: Integration tests
         run: uv run pytest -m integration
       # Catches Jinja, ref()/source() and YAML errors without needing data.
-      # No full dbt build here: its tests need the real OSM extract (~245 MB, all
+      # No full dbt build here: its data tests need the real OSM extract (~245 MB, all
       # 12 regions), so `make dbt-build` runs locally on real data before each merge.
+      # The dbt unit tests below need no data.
       - name: dbt parse
         run: uv run dbt parse --project-dir dbt --profiles-dir dbt
+      # dbt unit tests run on mocked inputs, but dbt reads each input's columns from the
+      # database, so every upstream relation must exist. Create all raw tables (the
+      # integration tests only create some of them) with the loaders' own DDL, then build
+      # the models with no rows (--empty).
+      - name: Create raw tables
+        run: |
+          uv run python - <<'EOF'
+          from atlas_ma.osm.load import DDL
+          from atlas_ma.stats.load import (
+              HCP_POPULATION, ONDA_TRAFFIC, TOURISM_CAPACITY, TOURISM_NUITEES,
+          )
+          from atlas_ma.warehouse import connect
+
+          with connect() as conn:
+              conn.execute(DDL)
+              for table in (HCP_POPULATION, ONDA_TRAFFIC, TOURISM_NUITEES, TOURISM_CAPACITY):
+                  conn.execute(table.ddl())
+          EOF
+      - name: dbt unit tests
+        run: |
+          uv run dbt seed --project-dir dbt --profiles-dir dbt
+          uv run dbt run --empty --project-dir dbt --profiles-dir dbt --select +mart_region_indicators
+          uv run dbt test --project-dir dbt --profiles-dir dbt --select test_type:unit
 
   # Later: DAG import check in CI (locally: make dag-check; needs the Airflow image)
