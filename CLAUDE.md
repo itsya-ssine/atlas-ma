@@ -40,6 +40,7 @@ Dakhla-Oued Ed-Dahab. See docs/decisions/0001-region-scope.md.
 - make dag-test DAG=<id>  # airflow dags test <id> inside the scheduler container
 - make dag-check          # fail on DAG import errors (inside the Airflow container)
 - make dbt-build          # dbt build: seeds, models and tests (needs PostGIS: make up first)
+- make dbt-docs           # dbt docs site with lineage on :8081 (needs PostGIS)
 
 ## Conventions
 - Python 3.12, managed with uv. Type hints on public functions.

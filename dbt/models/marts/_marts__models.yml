@@ -6,7 +6,7 @@ models:
       One row per region (all 12): OSM facilities per capita, distance from towns to the
       nearest hospital, air traffic 2019 and 2024, and tourism 2014 and 2019. Every column
       carries the year of its figure. Facility counts are what OpenStreetMap has mapped,
-      not official counts (comparison with official figures: phase 5). Rates are plain
+      not official counts (comparison with official figures: mart_osm_coverage). Rates are plain
       ratios (growth 0.5 = +50 %). Definitions: ADR 0004 and ADR 0005.
     data_tests:
       - row_count:
@@ -220,6 +220,124 @@ models:
       - name: tourism_covered
         description: Null for years outside the tourism series.
 
+  - name: mart_osm_coverage
+    description: >
+      One row per region and category (hospital, school): the OSM count (ADR 0003) next to
+      the latest official count from official_facility_counts, to show how completely each
+      region is mapped. Hospitals: public hospitals + private clinics, 2024. Schools: public
+      primary schools (without their satellites), collèges and lycées, plus private primary
+      and qualifying schools, school year 2021-2022. The two sides are compared as they
+      are, not adjusted; scope differences are in ADR 0006.
+    data_tests:
+      - row_count:
+          arguments:
+            n: 24
+      - unique_combination:
+          arguments:
+            columns: ["region_code", "category"]
+    columns:
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: name_fr
+        description: Display only; join on region_code.
+      - name: category
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["hospital", "school"]
+      - name: osm_count
+        description: Facilities of this category mapped in OSM in the region (int_facilities).
+        data_tests:
+          - not_null
+          - non_negative
+      - name: official_count
+        description: Official count, public + private, of the types listed in official_types.
+        data_tests:
+          - not_null
+          - non_negative
+      - name: official_public_count
+      - name: official_private_count
+      - name: official_year
+        description: Year of the official figures (first year of the school year for schools).
+        data_tests:
+          - not_null
+      - name: official_year_min
+        description: >
+          Oldest year among the summed types. Equal to official_year unless the seed mixes
+          years within a category (assert_coverage_official_years_match fails then).
+      - name: official_types
+        description: The official types summed into official_count, joined with " + ".
+      - name: coverage_ratio
+        description: >
+          osm_count / official_count. Below 1: fewer facilities mapped than officially
+          counted. It can exceed 1 (OSM objects outside the official scope, duplicates, or
+          an official count that is older than the OSM extract). Null when official_count
+          is 0.
+        data_tests:
+          - non_negative
+      - name: national_coverage_ratio
+        description: All regions' OSM count over all regions' official count, per category.
+      - name: coverage_rank
+        description: 1 = the region with the highest coverage_ratio in this category.
+
+  - name: mart_region_indicators_history
+    description: >
+      Incremental: one snapshot of the key region figures per distinct set of input files
+      (inputs_key), kept across loads to detect drift (ADR 0006). A set of files already
+      recorded is not inserted again, so rebuilding is a no-op; full_refresh is disabled.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: ["inputs_key", "region_code"]
+    columns:
+      - name: inputs_key
+        description: md5 of the sorted raw file names used by the staging models.
+        data_tests:
+          - not_null
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: first_seen_at
+        description: Start time of the dbt run that first built from these input files.
+        data_tests:
+          - not_null
+      - name: input_files
+        description: The raw file names behind inputs_key, comma-separated.
+
+  - name: mart_region_indicators_drift
+    description: >
+      The latest snapshot of mart_region_indicators_history next to the previous one, per
+      region, with relative changes of the OSM facility counts and two flags. Empty until
+      two snapshots exist. The warn-level test assert_indicator_drift_within_bounds lists
+      the flagged rows.
+    columns:
+      - name: region_code
+        data_tests:
+          - unique
+          - not_null
+      - name: hospitals_change
+        description: (latest - previous) / max(previous, 1). Same for schools and bus stops.
+      - name: facility_counts_drifted
+        description: A facility count changed by more than var('drift_max_change').
+        data_tests:
+          - not_null
+      - name: published_figures_changed
+        description: >
+          Population 2024, passengers 2019 or 2024, stays 2014 or 2019, or beds 2019
+          changed: published figures for past years should not move.
+        data_tests:
+          - not_null
+
 unit_tests:
   - name: test_mart_region_indicators_rates_and_nulls
     description: >
@@ -395,3 +513,178 @@ unit_tests:
           nuitees_per_bed_2019: null
           passengers_2019: null
           n_hospitals: 0
+
+  - name: test_mart_osm_coverage_ratio
+    description: >
+      Coverage sums the latest year of each official type (an older year is ignored), leaves
+      primary-school satellites out, and is null where the official count is 0. Region 02
+      has no OSM hospital: its OSM count is 0, not null.
+    model: mart_osm_coverage
+    given:
+      - input: ref('regions')
+        rows:
+          - {region_code: "01", name_fr: "Région A"}
+          - {region_code: "02", name_fr: "Région B"}
+      - input: ref('int_facilities')
+        format: sql
+        rows: |
+          select
+              feature_id, null::char(1) as osm_type, null::bigint as osm_id, category,
+              null::text as name, null::text as name_fr, null::text as name_ar,
+              null::boolean as is_area, region_code, null::geometry as geom,
+              null::geometry as footprint_geom, 'osm.pbf'::text as source_file
+          from (
+              values
+                  ('h1', 'hospital', '01'),
+                  ('h2', 'hospital', '01'),
+                  ('h3', 'hospital', '01'),
+                  ('s1', 'school', '01'),
+                  ('s2', 'school', '02'),
+                  ('b1', 'bus_stop', '01')
+          ) as v (feature_id, category, region_code)
+      - input: ref('official_facility_counts')
+        rows:
+          - {region_code: "01", category: hospital, official_type: public_hospital, sector: public, year: 2024, count: 2}
+          - {region_code: "01", category: hospital, official_type: public_hospital, sector: public, year: 2021, count: 99}
+          - {region_code: "01", category: hospital, official_type: private_clinic, sector: private, year: 2024, count: 4}
+          - {region_code: "02", category: hospital, official_type: public_hospital, sector: public, year: 2024, count: 0}
+          - {region_code: "02", category: hospital, official_type: private_clinic, sector: private, year: 2024, count: 0}
+          - {region_code: "01", category: school, official_type: public_primary, sector: public, year: 2021, count: 4}
+          - {region_code: "01", category: school, official_type: public_primary_satellite, sector: public, year: 2021, count: 50}
+          - {region_code: "02", category: school, official_type: public_primary, sector: public, year: 2021, count: 1}
+          - {region_code: "02", category: school, official_type: public_primary_satellite, sector: public, year: 2021, count: 50}
+    expect:
+      rows:
+        - {region_code: "01", category: hospital, osm_count: 3, official_count: 6, official_public_count: 2, official_private_count: 4, official_year: 2024, coverage_ratio: 0.5, national_coverage_ratio: 0.5, coverage_rank: 1}
+        - {region_code: "02", category: hospital, osm_count: 0, official_count: 0, official_public_count: 0, official_private_count: 0, official_year: 2024, coverage_ratio: null, national_coverage_ratio: 0.5, coverage_rank: 2}
+        - {region_code: "01", category: school, osm_count: 1, official_count: 4, official_public_count: 4, official_private_count: null, official_year: 2021, coverage_ratio: 0.25, national_coverage_ratio: 0.4, coverage_rank: 2}
+        - {region_code: "02", category: school, osm_count: 1, official_count: 1, official_public_count: 1, official_private_count: null, official_year: 2021, coverage_ratio: 1.0, national_coverage_ratio: 0.4, coverage_rank: 1}
+
+  - name: test_mart_region_indicators_drift
+    description: >
+      Compares the two most recent snapshots only (the oldest is ignored). Region 01: +30 %
+      hospitals (over 20 %) drifts; region 02: +1 school from 4 is 25 % and drifts, with no
+      hospital before or after (change 0, no division by zero); region 03: a revised 2019
+      passenger count is a changed published figure, with no facility drift.
+    model: mart_region_indicators_drift
+    overrides:
+      vars:
+        drift_max_change: 0.2
+    given:
+      - input: ref('mart_region_indicators_history')
+        rows:
+          - {inputs_key: "a", region_code: "01", first_seen_at: "2026-01-01", n_hospitals: 1, n_schools: 1, n_bus_stops: 1, passengers_2019: 999}
+          - {inputs_key: "b", region_code: "01", first_seen_at: "2026-02-01", n_hospitals: 10, n_schools: 10, n_bus_stops: 10, passengers_2019: 5}
+          - {inputs_key: "c", region_code: "01", first_seen_at: "2026-03-01", n_hospitals: 13, n_schools: 10, n_bus_stops: 10, passengers_2019: 5}
+          - {inputs_key: "b", region_code: "02", first_seen_at: "2026-02-01", n_hospitals: 0, n_schools: 4, n_bus_stops: 0, passengers_2019: 5}
+          - {inputs_key: "c", region_code: "02", first_seen_at: "2026-03-01", n_hospitals: 0, n_schools: 5, n_bus_stops: 0, passengers_2019: 5}
+          - {inputs_key: "b", region_code: "03", first_seen_at: "2026-02-01", n_hospitals: 5, n_schools: 5, n_bus_stops: 5, passengers_2019: 5}
+          - {inputs_key: "c", region_code: "03", first_seen_at: "2026-03-01", n_hospitals: 5, n_schools: 5, n_bus_stops: 5, passengers_2019: 6}
+    expect:
+      rows:
+        - {region_code: "01", previous_inputs_key: "b", latest_inputs_key: "c", hospitals_change: 0.3, schools_change: 0, facility_counts_drifted: true, published_figures_changed: false}
+        - {region_code: "02", previous_inputs_key: "b", latest_inputs_key: "c", hospitals_change: 0, schools_change: 0.25, facility_counts_drifted: true, published_figures_changed: false}
+        - {region_code: "03", previous_inputs_key: "b", latest_inputs_key: "c", hospitals_change: 0, schools_change: 0, facility_counts_drifted: false, published_figures_changed: true}
+
+  - name: test_mart_region_indicators_history_new_inputs
+    description: >
+      Incremental run with input files not seen before: one snapshot row per region, keyed
+      by the md5 of the sorted distinct file names (the OSM file counts once although
+      features and boundaries both come from it).
+    model: mart_region_indicators_history
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: this
+        format: sql
+        rows: |
+          select
+              md5('older.pbf') as inputs_key, '01'::text as region_code,
+              now() as first_seen_at, 'older.pbf'::text as input_files,
+              null::bigint as population_2024, null::bigint as n_hospitals,
+              null::bigint as n_schools, null::bigint as n_bus_stops, null::bigint as n_towns,
+              null::bigint as passengers_2019, null::bigint as passengers_2024,
+              null::bigint as nuitees_2014, null::bigint as nuitees_2019, null::bigint as beds_2019
+      - input: ref('mart_region_indicators')
+        rows:
+          - {region_code: "01", n_hospitals: 3, n_schools: 10}
+          - {region_code: "02", n_hospitals: 1, n_schools: 4}
+      - input: ref('stg_osm__features')
+        format: sql
+        rows: |
+          select
+              'f1'::text as feature_id, null::char(1) as osm_type, null::bigint as osm_id,
+              null::text as category, null::text as name, null::text as name_fr,
+              null::text as name_ar, null::jsonb as tags, null::boolean as is_area,
+              null::geometry as geom, null::geometry as point_geom, 'osm.pbf'::text as source_file
+      - input: ref('stg_osm__boundaries')
+        format: sql
+        rows: |
+          select
+              null::bigint as osm_relation_id, null::text as admin_level, null::text as ref,
+              null::text as name, null::text as name_fr, null::text as name_ar,
+              null::geometry as geom, 'osm.pbf'::text as source_file
+      - input: ref('stg_hcp__population_legale')
+        rows:
+          - {source_file: "hcp.xlsx"}
+      - input: ref('stg_onda__airport_traffic')
+        rows: []
+      - input: ref('stg_tourism__nuitees_destination')
+        rows: []
+      - input: ref('stg_tourism__capacity_destination')
+        rows: []
+    # inputs_key = md5('hcp.xlsx,osm.pbf'); first_seen_at is the run time, not compared.
+    expect:
+      rows:
+        - {inputs_key: "1e95c99245921ffbd28381218260b21c", region_code: "01", input_files: "hcp.xlsx, osm.pbf", n_hospitals: 3, n_schools: 10}
+        - {inputs_key: "1e95c99245921ffbd28381218260b21c", region_code: "02", input_files: "hcp.xlsx, osm.pbf", n_hospitals: 1, n_schools: 4}
+
+  - name: test_mart_region_indicators_history_known_inputs
+    description: >
+      Incremental run with input files already recorded: nothing is inserted, so the first
+      snapshot (and its first_seen_at) is kept.
+    model: mart_region_indicators_history
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: this
+        format: sql
+        rows: |
+          select
+              md5('hcp.xlsx,osm.pbf') as inputs_key, '01'::text as region_code,
+              now() as first_seen_at, 'hcp.xlsx, osm.pbf'::text as input_files,
+              null::bigint as population_2024, null::bigint as n_hospitals,
+              null::bigint as n_schools, null::bigint as n_bus_stops, null::bigint as n_towns,
+              null::bigint as passengers_2019, null::bigint as passengers_2024,
+              null::bigint as nuitees_2014, null::bigint as nuitees_2019, null::bigint as beds_2019
+      - input: ref('mart_region_indicators')
+        rows:
+          - {region_code: "01", n_hospitals: 3, n_schools: 10}
+      - input: ref('stg_osm__features')
+        format: sql
+        rows: |
+          select
+              'f1'::text as feature_id, null::char(1) as osm_type, null::bigint as osm_id,
+              null::text as category, null::text as name, null::text as name_fr,
+              null::text as name_ar, null::jsonb as tags, null::boolean as is_area,
+              null::geometry as geom, null::geometry as point_geom, 'osm.pbf'::text as source_file
+      - input: ref('stg_osm__boundaries')
+        format: sql
+        rows: |
+          select
+              null::bigint as osm_relation_id, null::text as admin_level, null::text as ref,
+              null::text as name, null::text as name_fr, null::text as name_ar,
+              null::geometry as geom, 'osm.pbf'::text as source_file
+      - input: ref('stg_hcp__population_legale')
+        rows:
+          - {source_file: "hcp.xlsx"}
+      - input: ref('stg_onda__airport_traffic')
+        rows: []
+      - input: ref('stg_tourism__nuitees_destination')
+        rows: []
+      - input: ref('stg_tourism__capacity_destination')
+        rows: []
+    expect:
+      rows: []

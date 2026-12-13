@@ -7,6 +7,11 @@ seed-paths: ["seeds"]
 macro-paths: ["macros"]
 test-paths: ["tests"]
 
+vars:
+  # Relative change of a region's OSM facility count, between two loads, that triggers
+  # the drift warning (assert_indicator_drift_within_bounds).
+  drift_max_change: 0.2
+
 flags:
   send_anonymous_usage_stats: false
 
@@ -25,3 +30,10 @@ models:
 seeds:
   atlas_ma:
     +schema: reference
+
+data_tests:
+  atlas_ma:
+    # Keep the rows that make a data test fail (or warn), one table per test in schema
+    # quality, overwritten at each run. The data_quality DAG records the run results.
+    +store_failures: true
+    +schema: quality

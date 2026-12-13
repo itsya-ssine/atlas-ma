@@ -1,4 +1,4 @@
-.PHONY: install lint format test test-int up down ps logs dag-test dag-check dbt-build
+.PHONY: install lint format test test-int up down ps logs dag-test dag-check dbt-build dbt-docs
 
 COMPOSE = docker compose --env-file .env -f docker/compose.yaml
 
@@ -46,3 +46,7 @@ DBT = set -a && . ./.env && set +a && uv run dbt
 
 dbt-build: .env  ## seeds + models + tests against the running PostGIS (make up first)
 	$(DBT) build --project-dir dbt --profiles-dir dbt
+
+dbt-docs: .env  ## generate the dbt docs site (models, columns, lineage) and serve it on :8081
+	$(DBT) docs generate --project-dir dbt --profiles-dir dbt
+	$(DBT) docs serve --project-dir dbt --profiles-dir dbt --port 8081 --no-browser

@@ -1,0 +1,54 @@
+{
+  "metadata": {
+    "dbt_schema_version": "https://schemas.getdbt.com/dbt/run-results/v6.json",
+    "dbt_version": "1.12.8",
+    "generated_at": "2026-12-13T22:32:11.359354Z",
+    "invocation_id": "4510216d-f0a5-4b07-ae82-76131da4ffb0",
+    "invocation_started_at": "2026-12-13T22:32:06.488501Z",
+    "env": {}
+  },
+  "results": [
+    {
+      "status": "success",
+      "execution_time": 0.5,
+      "message": "SELECT 24",
+      "failures": null,
+      "unique_id": "model.atlas_ma.mart_osm_coverage",
+      "relation_name": "\"atlas\".\"marts\".\"mart_osm_coverage\""
+    },
+    {
+      "status": "pass",
+      "execution_time": 0.07,
+      "message": null,
+      "failures": 0,
+      "unique_id": "test.atlas_ma.row_count_mart_osm_coverage_24.da5825d41d",
+      "relation_name": "\"atlas\".\"quality\".\"row_count_mart_osm_coverage_24\""
+    },
+    {
+      "status": "fail",
+      "execution_time": 0.09,
+      "message": "Got 3 results, configured to fail if != 0",
+      "failures": 3,
+      "unique_id": "test.atlas_ma.assert_coverage_osm_counts_match_indicators",
+      "relation_name": "\"atlas\".\"quality\".\"assert_coverage_osm_counts_match_indicators\""
+    },
+    {
+      "status": "warn",
+      "execution_time": 0.26,
+      "message": "Got 2 results, configured to warn if != 0",
+      "failures": 2,
+      "unique_id": "test.atlas_ma.assert_indicator_drift_within_bounds",
+      "relation_name": "\"atlas\".\"quality\".\"assert_indicator_drift_within_bounds\""
+    },
+    {
+      "status": "pass",
+      "execution_time": 0.32,
+      "message": null,
+      "failures": 0,
+      "unique_id": "unit_test.atlas_ma.mart_osm_coverage.test_mart_osm_coverage_ratio",
+      "relation_name": null
+    }
+  ],
+  "elapsed_time": 1.9,
+  "args": {}
+}

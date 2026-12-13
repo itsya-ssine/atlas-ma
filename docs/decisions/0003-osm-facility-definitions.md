@@ -54,3 +54,4 @@ would point to broken region polygons.
   indicator. Phase 4 either limits them to urban areas or reports them with a caveat.
 - Phase 4 should compare hospital and school counts with official figures (Ministry of
   Health health map, education statistics) before publishing per-capita indicators.
+  Done in phase 5: `mart_osm_coverage`, ADR 0006.

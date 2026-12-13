@@ -42,6 +42,32 @@ def raw_filename(source: str, retrieved: date, sha256: str, suffix: str) -> str:
     return f"{source}_{retrieved.isoformat()}_{sha256[:SHORT_HASH_LEN]}{suffix}"
 
 
+@dataclass(frozen=True)
+class RawName:
+    source: str
+    retrieved: date
+    short_hash: str
+    suffix: str
+
+
+_RAW_NAME_RE = re.compile(
+    rf"^(?P<source>[a-z0-9][a-z0-9-]*)_(?P<retrieved>\d{{4}}-\d{{2}}-\d{{2}})"
+    rf"_(?P<short_hash>[0-9a-f]{{{SHORT_HASH_LEN}}})(?P<suffix>\..+)$"
+)
+
+
+def parse_raw_filename(name: str) -> RawName | None:
+    """Split a raw filename built by ``raw_filename``; None if it is not in that format."""
+    m = _RAW_NAME_RE.match(name)
+    if m is None:
+        return None
+    try:
+        retrieved = date.fromisoformat(m["retrieved"])
+    except ValueError:
+        return None
+    return RawName(m["source"], retrieved, m["short_hash"], m["suffix"])
+
+
 def sha256_file(path: Path) -> str:
     """Return the hex sha256 digest of a file, read in chunks."""
     digest = hashlib.sha256()
@@ -66,14 +92,12 @@ def latest_raw(dest_dir: Path, source: str, suffix: str) -> RawFile:
     modification time. The checksum comes from the ``.sha256`` sidecar, which must agree
     with the short hash in the file name; the file itself is not re-hashed.
     """
-    pattern = re.compile(
-        rf"^{re.escape(source)}_(\d{{4}}-\d{{2}}-\d{{2}})_([0-9a-f]{{{SHORT_HASH_LEN}}})"
-        rf"{re.escape(suffix)}$"
-    )
     candidates = [
-        (date.fromisoformat(m[1]), path.stat().st_mtime_ns, path)
+        (parsed.retrieved, path.stat().st_mtime_ns, path)
         for path in dest_dir.glob(f"{source}_*{suffix}")
-        if (m := pattern.match(path.name))
+        if (parsed := parse_raw_filename(path.name))
+        and parsed.source == source
+        and parsed.suffix == suffix
     ]
     if not candidates:
         raise FileNotFoundError(f"no raw file for {source!r} ({suffix}) in {dest_dir}")
