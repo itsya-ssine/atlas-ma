@@ -1,0 +1,9 @@
+official_type,year,national_count,source_table
+public_hospital,2024,177,"Santé en chiffres 2024, tableau 32 (Total hôpitaux)"
+private_clinic,2024,453,"Santé en chiffres 2024, tableau 35"
+public_primary,2021,8131,"Annuaire statistique du Maroc 2022, tableau 11-5 (établissements)"
+public_primary_satellite,2021,13157,"Annuaire statistique du Maroc 2022, tableau 11-5 (satellites)"
+public_college,2021,2116,"Annuaire statistique du Maroc 2022, tableau 11-17"
+public_lycee,2021,1381,"Annuaire statistique du Maroc 2022, tableau 11-26"
+private_primary,2021,3780,"Annuaire statistique du Maroc 2022, tableau 11-15"
+private_lycee,2021,1157,"Annuaire statistique du Maroc 2022, tableau 11-32"

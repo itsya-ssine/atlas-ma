@@ -139,3 +139,106 @@ seeds:
           only; joins use region_code.
         data_tests:
           - not_null
+
+  - name: official_facility_counts
+    description: >
+      Official counts of hospitals and schools per region, typed by hand from the published
+      tables (ADR 0006), to measure how complete the OSM counts are. One row per region,
+      official type and year. Hospitals: Ministry of Health, "Santé en chiffres 2024"
+      (public hospitals, tableau 32; private clinics, tableau 35). Schools: HCP,
+      "Annuaire statistique du Maroc 2022", from Ministry of Education data for the school
+      year 2021-2022 (public primary schools and their satellites, collèges, lycées; private
+      primary and qualifying schools; private collèges are not published per region).
+    config:
+      column_types:
+        region_code: text
+        category: text
+        official_type: text
+        sector: text
+        year: integer
+        count: integer
+        source_table: text
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [region_code, official_type, year]
+    columns:
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: category
+        description: The OSM category (ADR 0003) the official type is compared with.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [hospital, school]
+      - name: official_type
+        description: >
+          What the source counts. public_hospital excludes the support structures of the
+          hospital network (dialysis centres, day clinics, blood transfusion centres).
+          public_primary_satellite are the small rural units attached to a primary school.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - public_hospital
+                  - private_clinic
+                  - public_primary
+                  - public_primary_satellite
+                  - public_college
+                  - public_lycee
+                  - private_primary
+                  - private_lycee
+      - name: sector
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [public, private]
+      - name: year
+        description: Calendar year, or the first year of a school year (2021 = 2021-2022).
+        data_tests:
+          - not_null
+      - name: count
+        data_tests:
+          - not_null
+          - non_negative
+      - name: source_table
+        description: Publication and table the figure was typed from.
+        data_tests:
+          - not_null
+
+  - name: official_facility_totals
+    description: >
+      The national totals printed in the same tables as official_facility_counts, typed
+      separately: a test checks that the 12 regions add up to them, which catches typos.
+    config:
+      column_types:
+        official_type: text
+        year: integer
+        national_count: integer
+        source_table: text
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [official_type, year]
+    columns:
+      - name: official_type
+        data_tests:
+          - not_null
+      - name: year
+        data_tests:
+          - not_null
+      - name: national_count
+        data_tests:
+          - not_null
+          - non_negative
+      - name: source_table
+        data_tests:
+          - not_null

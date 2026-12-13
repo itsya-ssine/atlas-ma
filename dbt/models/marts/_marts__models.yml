@@ -6,7 +6,7 @@ models:
       One row per region (all 12): OSM facilities per capita, distance from towns to the
       nearest hospital, air traffic 2019 and 2024, and tourism 2014 and 2019. Every column
       carries the year of its figure. Facility counts are what OpenStreetMap has mapped,
-      not official counts (comparison with official figures: phase 5). Rates are plain
+      not official counts (comparison with official figures: mart_osm_coverage). Rates are plain
       ratios (growth 0.5 = +50 %). Definitions: ADR 0004 and ADR 0005.
     data_tests:
       - row_count:
@@ -220,6 +220,68 @@ models:
       - name: tourism_covered
         description: Null for years outside the tourism series.
 
+  - name: mart_osm_coverage
+    description: >
+      One row per region and category (hospital, school): the OSM count (ADR 0003) next to
+      the latest official count from official_facility_counts, to show how completely each
+      region is mapped. Hospitals: public hospitals + private clinics, 2024. Schools: public
+      primary schools (without their satellites), collèges and lycées, plus private primary
+      and qualifying schools, school year 2021-2022. The two sides are compared as they
+      are, not adjusted; scope differences are in ADR 0006.
+    data_tests:
+      - row_count:
+          arguments:
+            n: 24
+      - unique_combination:
+          arguments:
+            columns: ["region_code", "category"]
+    columns:
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: name_fr
+        description: Display only; join on region_code.
+      - name: category
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["hospital", "school"]
+      - name: osm_count
+        description: Facilities of this category mapped in OSM in the region (int_facilities).
+        data_tests:
+          - not_null
+          - non_negative
+      - name: official_count
+        description: Official count, public + private, of the types listed in official_types.
+        data_tests:
+          - not_null
+          - non_negative
+      - name: official_public_count
+      - name: official_private_count
+      - name: official_year
+        description: Year of the official figures (first year of the school year for schools).
+        data_tests:
+          - not_null
+      - name: official_types
+        description: The official types summed into official_count, joined with " + ".
+      - name: coverage_ratio
+        description: >
+          osm_count / official_count. Below 1: fewer facilities mapped than officially
+          counted. It can exceed 1 (OSM objects outside the official scope, duplicates, or
+          an official count that is older than the OSM extract). Null when official_count
+          is 0.
+        data_tests:
+          - non_negative
+      - name: national_coverage_ratio
+        description: All regions' OSM count over all regions' official count, per category.
+      - name: coverage_rank
+        description: 1 = the region with the highest coverage_ratio in this category.
+
 unit_tests:
   - name: test_mart_region_indicators_rates_and_nulls
     description: >
@@ -395,3 +457,49 @@ unit_tests:
           nuitees_per_bed_2019: null
           passengers_2019: null
           n_hospitals: 0
+
+  - name: test_mart_osm_coverage_ratio
+    description: >
+      Coverage sums the latest year of each official type (an older year is ignored), leaves
+      primary-school satellites out, and is null where the official count is 0. Region 02
+      has no OSM hospital: its OSM count is 0, not null.
+    model: mart_osm_coverage
+    given:
+      - input: ref('regions')
+        rows:
+          - {region_code: "01", name_fr: "Région A"}
+          - {region_code: "02", name_fr: "Région B"}
+      - input: ref('int_facilities')
+        format: sql
+        rows: |
+          select
+              feature_id, null::char(1) as osm_type, null::bigint as osm_id, category,
+              null::text as name, null::text as name_fr, null::text as name_ar,
+              null::boolean as is_area, region_code, null::geometry as geom,
+              null::geometry as footprint_geom, 'osm.pbf'::text as source_file
+          from (
+              values
+                  ('h1', 'hospital', '01'),
+                  ('h2', 'hospital', '01'),
+                  ('h3', 'hospital', '01'),
+                  ('s1', 'school', '01'),
+                  ('s2', 'school', '02'),
+                  ('b1', 'bus_stop', '01')
+          ) as v (feature_id, category, region_code)
+      - input: ref('official_facility_counts')
+        rows:
+          - {region_code: "01", category: hospital, official_type: public_hospital, sector: public, year: 2024, count: 2}
+          - {region_code: "01", category: hospital, official_type: public_hospital, sector: public, year: 2021, count: 99}
+          - {region_code: "01", category: hospital, official_type: private_clinic, sector: private, year: 2024, count: 4}
+          - {region_code: "02", category: hospital, official_type: public_hospital, sector: public, year: 2024, count: 0}
+          - {region_code: "02", category: hospital, official_type: private_clinic, sector: private, year: 2024, count: 0}
+          - {region_code: "01", category: school, official_type: public_primary, sector: public, year: 2021, count: 4}
+          - {region_code: "01", category: school, official_type: public_primary_satellite, sector: public, year: 2021, count: 50}
+          - {region_code: "02", category: school, official_type: public_primary, sector: public, year: 2021, count: 1}
+          - {region_code: "02", category: school, official_type: public_primary_satellite, sector: public, year: 2021, count: 50}
+    expect:
+      rows:
+        - {region_code: "01", category: hospital, osm_count: 3, official_count: 6, official_public_count: 2, official_private_count: 4, official_year: 2024, coverage_ratio: 0.5, national_coverage_ratio: 0.5, coverage_rank: 1}
+        - {region_code: "02", category: hospital, osm_count: 0, official_count: 0, official_public_count: 0, official_private_count: 0, official_year: 2024, coverage_ratio: null, national_coverage_ratio: 0.5, coverage_rank: 2}
+        - {region_code: "01", category: school, osm_count: 1, official_count: 4, official_public_count: 4, official_private_count: null, official_year: 2021, coverage_ratio: 0.25, national_coverage_ratio: 0.4, coverage_rank: 2}
+        - {region_code: "02", category: school, osm_count: 1, official_count: 1, official_public_count: 1, official_private_count: null, official_year: 2021, coverage_ratio: 1.0, national_coverage_ratio: 0.4, coverage_rank: 1}
