@@ -14,7 +14,7 @@ from pathlib import Path
 from airflow.sdk import dag, task
 from airflow.sdk.exceptions import AirflowSkipException
 
-from assets import HCP_POPULATION, ONDA_TRAFFIC, TOURISM_STATS
+from assets import HCP_POPULATION, ONDA_TRAFFIC, STATS_MODELS, TOURISM_STATS
 
 # dbt runs from its own virtualenv in the image (docker/airflow/Dockerfile).
 DBT = "/opt/dbt-venv/bin/dbt"
@@ -85,7 +85,7 @@ def stats_to_warehouse() -> None:
         return loaded
 
     # none_failed: a skipped load (family not ingested yet) does not block dbt.
-    @task.bash(trigger_rule="none_failed")
+    @task.bash(trigger_rule="none_failed", outlets=[STATS_MODELS])
     def dbt_build() -> str:
         # The stats models, everything upstream of them (seeds included), and their tests.
         return (
