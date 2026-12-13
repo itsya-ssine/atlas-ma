@@ -92,14 +92,12 @@ def latest_raw(dest_dir: Path, source: str, suffix: str) -> RawFile:
     modification time. The checksum comes from the ``.sha256`` sidecar, which must agree
     with the short hash in the file name; the file itself is not re-hashed.
     """
-    pattern = re.compile(
-        rf"^{re.escape(source)}_(\d{{4}}-\d{{2}}-\d{{2}})_([0-9a-f]{{{SHORT_HASH_LEN}}})"
-        rf"{re.escape(suffix)}$"
-    )
     candidates = [
-        (date.fromisoformat(m[1]), path.stat().st_mtime_ns, path)
+        (parsed.retrieved, path.stat().st_mtime_ns, path)
         for path in dest_dir.glob(f"{source}_*{suffix}")
-        if (m := pattern.match(path.name))
+        if (parsed := parse_raw_filename(path.name))
+        and parsed.source == source
+        and parsed.suffix == suffix
     ]
     if not candidates:
         raise FileNotFoundError(f"no raw file for {source!r} ({suffix}) in {dest_dir}")

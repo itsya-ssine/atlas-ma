@@ -267,6 +267,10 @@ models:
         description: Year of the official figures (first year of the school year for schools).
         data_tests:
           - not_null
+      - name: official_year_min
+        description: >
+          Oldest year among the summed types. Equal to official_year unless the seed mixes
+          years within a category (assert_coverage_official_years_match fails then).
       - name: official_types
         description: The official types summed into official_count, joined with " + ".
       - name: coverage_ratio
@@ -581,3 +585,106 @@ unit_tests:
         - {region_code: "01", previous_inputs_key: "b", latest_inputs_key: "c", hospitals_change: 0.3, schools_change: 0, facility_counts_drifted: true, published_figures_changed: false}
         - {region_code: "02", previous_inputs_key: "b", latest_inputs_key: "c", hospitals_change: 0, schools_change: 0.25, facility_counts_drifted: true, published_figures_changed: false}
         - {region_code: "03", previous_inputs_key: "b", latest_inputs_key: "c", hospitals_change: 0, schools_change: 0, facility_counts_drifted: false, published_figures_changed: true}
+
+  - name: test_mart_region_indicators_history_new_inputs
+    description: >
+      Incremental run with input files not seen before: one snapshot row per region, keyed
+      by the md5 of the sorted distinct file names (the OSM file counts once although
+      features and boundaries both come from it).
+    model: mart_region_indicators_history
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: this
+        format: sql
+        rows: |
+          select
+              md5('older.pbf') as inputs_key, '01'::text as region_code,
+              now() as first_seen_at, 'older.pbf'::text as input_files,
+              null::bigint as population_2024, null::bigint as n_hospitals,
+              null::bigint as n_schools, null::bigint as n_bus_stops, null::bigint as n_towns,
+              null::bigint as passengers_2019, null::bigint as passengers_2024,
+              null::bigint as nuitees_2014, null::bigint as nuitees_2019, null::bigint as beds_2019
+      - input: ref('mart_region_indicators')
+        rows:
+          - {region_code: "01", n_hospitals: 3, n_schools: 10}
+          - {region_code: "02", n_hospitals: 1, n_schools: 4}
+      - input: ref('stg_osm__features')
+        format: sql
+        rows: |
+          select
+              'f1'::text as feature_id, null::char(1) as osm_type, null::bigint as osm_id,
+              null::text as category, null::text as name, null::text as name_fr,
+              null::text as name_ar, null::jsonb as tags, null::boolean as is_area,
+              null::geometry as geom, null::geometry as point_geom, 'osm.pbf'::text as source_file
+      - input: ref('stg_osm__boundaries')
+        format: sql
+        rows: |
+          select
+              null::bigint as osm_relation_id, null::text as admin_level, null::text as ref,
+              null::text as name, null::text as name_fr, null::text as name_ar,
+              null::geometry as geom, 'osm.pbf'::text as source_file
+      - input: ref('stg_hcp__population_legale')
+        rows:
+          - {source_file: "hcp.xlsx"}
+      - input: ref('stg_onda__airport_traffic')
+        rows: []
+      - input: ref('stg_tourism__nuitees_destination')
+        rows: []
+      - input: ref('stg_tourism__capacity_destination')
+        rows: []
+    # inputs_key = md5('hcp.xlsx,osm.pbf'); first_seen_at is the run time, not compared.
+    expect:
+      rows:
+        - {inputs_key: "1e95c99245921ffbd28381218260b21c", region_code: "01", input_files: "hcp.xlsx, osm.pbf", n_hospitals: 3, n_schools: 10}
+        - {inputs_key: "1e95c99245921ffbd28381218260b21c", region_code: "02", input_files: "hcp.xlsx, osm.pbf", n_hospitals: 1, n_schools: 4}
+
+  - name: test_mart_region_indicators_history_known_inputs
+    description: >
+      Incremental run with input files already recorded: nothing is inserted, so the first
+      snapshot (and its first_seen_at) is kept.
+    model: mart_region_indicators_history
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: this
+        format: sql
+        rows: |
+          select
+              md5('hcp.xlsx,osm.pbf') as inputs_key, '01'::text as region_code,
+              now() as first_seen_at, 'hcp.xlsx, osm.pbf'::text as input_files,
+              null::bigint as population_2024, null::bigint as n_hospitals,
+              null::bigint as n_schools, null::bigint as n_bus_stops, null::bigint as n_towns,
+              null::bigint as passengers_2019, null::bigint as passengers_2024,
+              null::bigint as nuitees_2014, null::bigint as nuitees_2019, null::bigint as beds_2019
+      - input: ref('mart_region_indicators')
+        rows:
+          - {region_code: "01", n_hospitals: 3, n_schools: 10}
+      - input: ref('stg_osm__features')
+        format: sql
+        rows: |
+          select
+              'f1'::text as feature_id, null::char(1) as osm_type, null::bigint as osm_id,
+              null::text as category, null::text as name, null::text as name_fr,
+              null::text as name_ar, null::jsonb as tags, null::boolean as is_area,
+              null::geometry as geom, null::geometry as point_geom, 'osm.pbf'::text as source_file
+      - input: ref('stg_osm__boundaries')
+        format: sql
+        rows: |
+          select
+              null::bigint as osm_relation_id, null::text as admin_level, null::text as ref,
+              null::text as name, null::text as name_fr, null::text as name_ar,
+              null::geometry as geom, 'osm.pbf'::text as source_file
+      - input: ref('stg_hcp__population_legale')
+        rows:
+          - {source_file: "hcp.xlsx"}
+      - input: ref('stg_onda__airport_traffic')
+        rows: []
+      - input: ref('stg_tourism__nuitees_destination')
+        rows: []
+      - input: ref('stg_tourism__capacity_destination')
+        rows: []
+    expect:
+      rows: []

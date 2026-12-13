@@ -37,9 +37,14 @@ Until phase 5, quality meant the dbt tests run by each branch DAG. Three gaps re
 - `mart_osm_coverage` reports, per region and category, the OSM count, the official
   count and their ratio. Neither side is adjusted: the ratio is the finding. In the
   2026-12-11 extract it is 0.77 for hospitals and 0.30 for schools nationally, from 0.48
-  to 1.67 per region for hospitals and from 0.09 to 0.82 for schools. Ratios above 1, in
-  the south mainly, point to health centres tagged as hospitals, or to facilities that
-  opened after the official year.
+  to 1.67 per region for hospitals and from 0.09 to 0.82 for schools. Ratios above 1 come
+  from objects outside the Ministry of Health's count. In Guelmim-Oued Noun and
+  Laâyoune-Sakia El Hamra (checked by name) these are military hospitals, plus mis-tagged
+  objects: a pharmacy, an urban health centre, a care home for cancer patients, and
+  unnamed objects. Facilities opened after the official year can add to this.
+- Within a category, all official types must come from the same year: a test
+  (`assert_coverage_official_years_match`) fails if the seed mixes years, so a partial
+  update cannot silently sum, say, 2025 public hospitals with 2024 clinics.
 
 ### Drift between loads
 - `mart_region_indicators_history` keeps one snapshot of the key region figures per
@@ -56,6 +61,9 @@ Until phase 5, quality meant the dbt tests run by each branch DAG. Three gaps re
     because these are published figures for past years.
 - It warns instead of failing: both can be real (an import, a revised edition). Someone
   has to look at the rows and decide.
+- Snapshots are keyed by input files only. A change to the mart logic with the same files
+  does not create a new snapshot, so drift does not cover logic changes: those are
+  covered by code review and the unit tests.
 
 ### Raw file integrity
 `atlas_ma.quality.raw_integrity` re-hashes every file in `data/raw/` against its
@@ -68,7 +76,7 @@ without its file, and a name whose hash does not match. It only reads, and never
 - The daily `data_quality` DAG runs the integrity check and every dbt test, and records
   both in `quality.raw_file_checks` and `quality.test_results`, keyed by the Airflow run
   (re-recording a run replaces its rows). A failed or erroring test fails the run; a
-  warning does not.
+  warning does not. dbt's artefacts for the run are deleted once recorded.
 - CI builds the Airflow image and checks that every DAG imports.
 
 ## Consequences
@@ -76,12 +84,19 @@ without its file, and a name whose hash does not match. It only reads, and never
   schools per 100k and a school coverage of 0.1 is under-mapped, not under-equipped.
   The dashboard (phase 6) should show the two together.
 - The official counts are a snapshot: refreshing them means typing a new year into the
-  seed. The comparison then picks the latest year of each type automatically.
+  seed, for every type of a category. The comparison then picks the latest year of each
+  type automatically. The coverage table in the README is copied from a run and must be
+  updated by hand after new data.
 - The schools figure compares a 2026 extract with 2021-22 counts, and the scopes do not
   match exactly (private collèges, kindergartens tagged as schools). Ratios are
   indicative, not corrections.
 - The history depends on the warehouse volume. Dropping the volume loses it. It is not
   derived from the raw files and cannot be rebuilt.
-- `store_failures` adds one table per data test (about 230) to `quality`. Tests run by a
-  branch DAG and by `data_quality` at the same moment write to the same table; the last
-  one wins.
+- `store_failures` adds one table per data test (about 230) to `quality`. dbt drops and
+  recreates a test's table at each run. If a branch DAG and `data_quality` run the same
+  test at the same moment, one of them can fail on that table. Rerunning the failed
+  task is enough.
+- The integrity check re-hashes every raw file daily, so it takes longer as OSM extracts
+  (about 245 MB each) pile up in `data/raw/`.
+- The two source PDFs are not part of the pipeline and are not kept in `data/raw/`:
+  `docs/data_sources.md` records their URL and sha256.

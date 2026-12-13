@@ -91,8 +91,10 @@ yearbook, school year 2021-22, public and private. Data from the 2026-12-11 extr
 
 OSM has about three quarters of the hospitals but under a third of the schools, and the
 gap varies widely by region. Per-capita school figures mostly measure mapping effort.
-Ratios above 1 in the south suggest health centres tagged as hospitals. Definitions and
-caveats: [ADR 0006](docs/decisions/0006-quality-checks-and-osm-coverage.md).
+Ratios above 1 in the south come from military hospitals (outside the Ministry's count)
+and mis-tagged objects. The table is a copy of one run (`marts.mart_osm_coverage` has
+the current figures). Definitions and caveats:
+[ADR 0006](docs/decisions/0006-quality-checks-and-osm-coverage.md).
 
 ## Development
 

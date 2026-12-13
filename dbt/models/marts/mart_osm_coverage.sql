@@ -46,6 +46,7 @@ official_counts as (
         sum(count) filter (where sector = 'public') as official_public_count,
         sum(count) filter (where sector = 'private') as official_private_count,
         max(year) as official_year,
+        min(year) as official_year_min,
         string_agg(official_type, ' + ' order by official_type) as official_types
     from latest_official
     group by region_code, category
@@ -61,6 +62,7 @@ compared as (
         official_counts.official_public_count,
         official_counts.official_private_count,
         official_counts.official_year,
+        official_counts.official_year_min,
         official_counts.official_types,
         coalesce(osm_counts.osm_count, 0)::double precision
             / nullif(official_counts.official_count, 0) as coverage_ratio

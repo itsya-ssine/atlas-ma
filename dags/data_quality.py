@@ -4,13 +4,15 @@
   file, and fails if any file changed or lost its sidecar.
 - dbt_test runs all dbt tests (data and unit), writing its artefacts to a folder of its
   own so a branch DAG running dbt at the same time cannot overwrite them.
-- record_test_results stores the results, even when tests failed (trigger rule all_done).
+- record_test_results stores the results, even when tests failed (trigger rule all_done),
+  then deletes dbt's artefacts for the run.
 - fail_if_tests_failed fails the run when a test failed: without it the run would be
   green, because Airflow judges a run by its last tasks, and recording succeeded.
 Orchestration only: the checks live in atlas_ma.quality.
 """
 
 import os
+import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -64,10 +66,14 @@ def data_quality() -> None:
         from atlas_ma.warehouse import connect
 
         run_id = get_current_context()["run_id"]
+        target = _target_path(run_id)
         # Missing when dbt stopped before running any test (e.g. a compilation error).
-        run_results = results.parse_run_results(_target_path(run_id) / "run_results.json")
+        run_results = results.parse_run_results(target / "run_results.json")
         with connect() as conn:
             results.record_test_results(conn, run_id, run_results)
+        # dbt's artefacts (~5 MB) are not needed once recorded. On an error above they
+        # are kept, to debug.
+        shutil.rmtree(target)
         return results.status_counts(run_results)
 
     @task
