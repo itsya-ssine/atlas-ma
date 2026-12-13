@@ -185,3 +185,52 @@ models:
         description: Destinations behind beds (see n_destinations_nuitees).
         data_tests:
           - not_null
+
+  - name: int_settlement_hospital_access
+    description: >
+      Every settlement of int_settlements with its nearest hospital anywhere in the 12
+      regions and the straight-line geodesic distance to it (ADR 0002, ADR 0005).
+      settlement_class 'town' (OSM city or town) is the headline figure; 'village' is a
+      side figure, skewed by uneven mapping. Singular tests check the chosen hospital is
+      really the nearest, the distances are plausible and no settlement is lost.
+    columns:
+      - name: feature_id
+        data_tests:
+          - unique
+          - not_null
+      - name: settlement_class
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["town", "village"]
+      - name: region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: nearest_hospital_feature_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_facilities')
+                field: feature_id
+      - name: nearest_hospital_region_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regions')
+                field: region_code
+      - name: is_cross_region
+        description: True when the nearest hospital is in another region.
+        data_tests:
+          - not_null
+      - name: distance_km
+        description: Straight-line geodesic distance (WGS84 spheroid), not road distance.
+        data_tests:
+          - not_null
+          - non_negative

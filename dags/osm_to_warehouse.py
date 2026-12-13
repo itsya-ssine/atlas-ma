@@ -46,10 +46,11 @@ def osm_to_warehouse() -> None:
 
     @task.bash
     def dbt_build() -> str:
-        # The models built from OSM, everything upstream of them, and their tests.
+        # The models built from OSM (int_settlement_hospital_access is downstream of all of
+        # them), everything upstream, and their tests.
         return (
             f"{DBT} build --project-dir {DBT_PROJECT_DIR} --profiles-dir {DBT_PROJECT_DIR}"
-            " --select +int_facilities +int_settlements"
+            " --select +int_settlement_hospital_access"
             # cautious: only tests whose every input is selected. Both branches share the
             # regions seed, so the default would also run the other branch's tests, which
             # fail when that branch has not been built yet.
